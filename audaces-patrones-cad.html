@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Audaces Patrones — Editor CAD</title>
+<style>
+/* ════════════════════════════════════════════════════════
+   TOKENS — tema claro, look CAD/Office profesional
+═══════════════════════════════════════════════════════════ */
+:root{
+  --bg:#ffffff;
+  --panel:#fafbfc;
+  --panel2:#f1f3f5;
+  --ribbon:#fdfdfe;
+  --ribbon-tab:#f6f7f9;
+  --border:#d7dce2;
+  --border-soft:#e6e9ed;
+  --ink:#1f2733;
+  --ink-soft:#5b6b7c;
+  --ink-faint:#94a1ae;
+  --accent:#0a5dab;
+  --accent-soft:#e8f1fb;
+  --accent-strong:#084d8c;
+  --orange:#d9692c;
+  --green:#1f8a5c;
+  --purple:#6b4fb8;
+  --red:#c63b3b;
+  --canvas-grid-minor:#edf0f3;
+  --canvas-grid-major:#d9dee4;
+  --canvas-axis:#0a5dab;
+  --snap-point:#d9692c;
+  --snap-line:#1f8a5c;
+  --snap-inter:#6b4fb8;
+  --snap-angle:#c63b3b;
+  --mono:'Consolas','Courier New',monospace;
+  --sans:'Segoe UI',-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+  --radius:3px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:12.5px;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+select,input{font-family:inherit}
+
+/* ════════════════════════════════════════════════════════
+   LAYOUT RAÍZ
+═══════════════════════════════════════════════════════════ */
+#app{
+  display:grid;
+  grid-template-rows:auto 28px 1fr 22px;
+  height:100vh;
+  width:100vw;
+}
+
+/* ════════════════════════════════════════════════════════
+   RIBBON (estilo Office)
+═══════════════════════════════════════════════════════════ */
+#ribbon{background:var(--ribbon);border-bottom:1px solid var(--border)}
+.ribbon-tabs{display:flex;align-items:center;gap:2px;padding:3px 10px 0;background:var(--ribbon-tab);border-bottom:1px solid var(--border)}
+.ribbon-tab{padding:6px 14px 7px;font-size:12px;color:var(--ink-soft);cursor:pointer;border-radius:4px 4px 0 0;position:relative;user-select:none;transition:background .12s,color .12s}
+.ribbon-tab:hover{background:rgba(10,93,171,.06);color:var(--ink)}
+.ribbon-tab.active{background:var(--ribbon);color:var(--accent);font-weight:600}
+.ribbon-tab.active::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent)}
+.ribbon-app-title{margin-left:auto;display:flex;align-items:center;gap:8px;padding:4px 8px 6px;font-size:11px;color:var(--ink-faint)}
+.ribbon-app-title b{color:var(--accent);font-family:var(--mono);letter-spacing:.04em;font-size:12px}
+
+.ribbon-body{display:flex;align-items:stretch;padding:6px 10px 7px;gap:4px;min-height:78px;overflow-x:auto}
+.ribbon-group{display:flex;flex-direction:column;align-items:center;padding:2px 10px 4px;border-right:1px solid var(--border-soft);min-width:fit-content}
+.ribbon-group:last-child{border-right:none}
+.ribbon-group-body{display:flex;align-items:flex-start;gap:3px;flex:1}
+.ribbon-group-label{font-size:9.5px;color:var(--ink-faint);margin-top:3px;letter-spacing:.03em;text-transform:uppercase}
+
+.rbtn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  width:54px;height:58px;border-radius:4px;border:1px solid transparent;background:transparent;
+  color:var(--ink-soft);cursor:pointer;transition:all .1s;
+}
+.rbtn:hover{background:var(--accent-soft);border-color:rgba(10,93,171,.18)}
+.rbtn.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
+.rbtn .ic{width:22px;height:22px;display:flex;align-items:center;justify-content:center}
+.rbtn .ic svg{width:20px;height:20px}
+.rbtn span{font-size:9.5px;line-height:1.1;text-align:center;max-width:54px}
+
+.rbtn-sm{
+  display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:4px;border:1px solid transparent;
+  background:transparent;color:var(--ink-soft);cursor:pointer;font-size:11px;height:24px;white-space:nowrap;
+}
+.rbtn-sm:hover{background:var(--accent-soft);border-color:rgba(10,93,171,.18)}
+.rbtn-sm.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
+.rbtn-sm .ic svg{width:14px;height:14px;display:block}
+.rbtn-col{display:flex;flex-direction:column;gap:2px;justify-content:center}
+
+.ribbon-sep{width:1px;background:var(--border-soft);margin:4px 2px;align-self:stretch}
+
+.ribbon-input{display:flex;flex-direction:column;gap:2px;min-width:64px}
+.ribbon-input label{font-size:9px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.03em}
+.ribbon-input select,.ribbon-input input{
+  border:1px solid var(--border);border-radius:3px;background:#fff;color:var(--ink);
+  font-size:11px;padding:3px 5px;outline:none;height:22px;
+}
+.ribbon-input select:focus,.ribbon-input input:focus{border-color:var(--accent)}
+
+/* Snap toggles fila */
+.snap-row{display:flex;gap:3px;flex-wrap:wrap;max-width:230px}
+.snap-chip{
+  display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:12px;border:1px solid var(--border);
+  background:#fff;font-size:10px;color:var(--ink-soft);cursor:pointer;user-select:none;transition:all .1s;
+}
+.snap-chip .dot{width:6px;height:6px;border-radius:50%}
+.snap-chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong);font-weight:600}
+
+/* ════════════════════════════════════════════════════════
+   QUICK ACCESS / TOOL STRIP (debajo del ribbon, 28px)
+═══════════════════════════════════════════════════════════ */
+#toolstrip{display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--panel2);border-bottom:1px solid var(--border);font-size:11px;color:var(--ink-soft)}
+#toolstrip .seg{display:flex;align-items:center;gap:4px}
+#toolstrip .sep{width:1px;height:14px;background:var(--border)}
+#toolstrip b{color:var(--ink);font-weight:600}
+#toolstrip .spacer{flex:1}
+.icon-btn{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:3px;border:1px solid transparent;background:none;color:var(--ink-soft);cursor:pointer}
+.icon-btn:hover{background:#fff;border-color:var(--border)}
+.icon-btn svg{width:13px;height:13px}
+
+/* ════════════════════════════════════════════════════════
+   WORKSPACE: panel izq | centro (reglas+canvas) | panel der
+═══════════════════════════════════════════════════════════ */
+#workspace{display:grid;grid-template-columns:248px 1fr 258px;overflow:hidden}
+
+/* ─── LEFT PANEL ─── */
+#left-panel{background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column}
+.panel-tabs{display:flex;border-bottom:1px solid var(--border);background:var(--panel2)}
+.panel-tab{flex:1;padding:7px 4px;text-align:center;font-size:10.5px;color:var(--ink-soft);cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.02em}
+.panel-tab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--panel);font-weight:600}
+.panel-tab:hover:not(.active){background:rgba(10,93,171,.04)}
+
+.pblock{padding:10px 12px;border-bottom:1px solid var(--border-soft)}
+.pblock-title{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.pblock-title::after{content:'';flex:1;height:1px;background:var(--border-soft)}
+
+.field{margin-bottom:8px}
+.field label{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;font-size:10.5px;color:var(--ink-soft)}
+.field label span{font-family:var(--mono);font-size:9.5px;color:var(--accent);background:var(--accent-soft);padding:1px 5px;border-radius:3px}
+.field input[type=number],.field select{width:100%;background:#fff;border:1px solid var(--border);border-radius:3px;color:var(--ink);font-size:11px;font-family:var(--mono);padding:5px 8px;outline:none}
+.field input[type=number]:focus,.field select:focus{border-color:var(--accent)}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+
+.mini-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:10px}
+.mini-table tr{border-bottom:1px solid var(--border-soft);cursor:pointer}
+.mini-table tr:hover{background:var(--accent-soft)}
+.mini-table tr.active{background:var(--accent-soft)}
+.mini-table td{padding:5px 6px}
+.mini-table td:first-child{color:var(--ink-faint);width:46px;font-size:9.5px}
+.mini-table td:nth-child(2){color:var(--ink-soft);font-size:9.5px}
+.mini-table td:last-child{color:var(--accent-strong);text-align:right;font-weight:700}
+
+/* ─── CENTER ─── */
+#center{position:relative;overflow:hidden;display:grid;grid-template-rows:20px 1fr;grid-template-columns:20px 1fr;background:var(--bg)}
+#corner{grid-row:1;grid-column:1;background:var(--panel2);border-right:1px solid var(--border);border-bottom:1px solid var(--border);position:relative;cursor:pointer}
+#corner svg{position:absolute;top:2px;left:2px;width:14px;height:14px;color:var(--ink-faint)}
+#ruler-h{grid-row:1;grid-column:2;background:#fdfdfe;border-bottom:1px solid var(--border);position:relative;overflow:hidden}
+#ruler-v{grid-row:2;grid-column:1;background:#fdfdfe;border-right:1px solid var(--border);position:relative;overflow:hidden}
+#canvas-wrap{grid-row:2;grid-column:2;position:relative;overflow:hidden;background:#ffffff}
+canvas{position:absolute;inset:0}
+#ruler-h canvas,#ruler-v canvas{position:absolute;inset:0}
+
+#float-coords{
+  position:absolute;z-index:6;pointer-events:none;font-family:var(--mono);font-size:10px;
+  background:rgba(31,39,51,.88);color:#fff;padding:3px 7px;border-radius:3px;transform:translate(10px,-26px);
+  display:none;white-space:nowrap;
+}
+
+/* ─── RIGHT PANEL ─── */
+#right-panel{background:var(--panel);border-left:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column}
+
+.prop-row{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:6px;padding:4px 0}
+.prop-row label{font-size:10.5px;color:var(--ink-soft)}
+.prop-row input,.prop-row select{width:100%;border:1px solid var(--border);border-radius:3px;background:#fff;font-size:10.5px;font-family:var(--mono);padding:4px 6px;color:var(--ink)}
+.prop-empty{font-size:11px;color:var(--ink-faint);padding:14px 4px;text-align:center;line-height:1.6}
+
+.layer-row{display:grid;grid-template-columns:22px 1fr 22px 22px;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--border-soft);font-size:11px;cursor:pointer}
+.layer-row:hover{background:var(--accent-soft)}
+.layer-row.active{background:var(--accent-soft);font-weight:600}
+.layer-swatch{width:11px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.15)}
+.layer-name{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layer-toggle{width:18px;height:18px;display:flex;align-items:center;justify-content:center;color:var(--ink-soft);cursor:pointer;border-radius:3px}
+.layer-toggle:hover{background:#fff}
+.layer-toggle svg{width:13px;height:13px}
+
+.points-list{display:flex;flex-direction:column}
+.point-row{display:grid;grid-template-columns:9px 1fr auto;align-items:center;gap:7px;padding:5px 10px;border-bottom:1px solid var(--border-soft);cursor:pointer;font-size:10.5px}
+.point-row:hover{background:var(--accent-soft)}
+.point-row.active{background:var(--accent-soft)}
+.point-dot{width:8px;height:8px;border-radius:50%}
+.point-label{color:var(--ink-soft);font-family:var(--mono)}
+.point-coords{color:var(--green);font-family:var(--mono);font-size:9.5px}
+
+/* ════════════════════════════════════════════════════════
+   STATUS BAR
+═══════════════════════════════════════════════════════════ */
+#statusbar{display:flex;align-items:center;gap:14px;padding:0 12px;background:var(--accent);color:#fff;font-size:10.5px;font-family:var(--mono)}
+#statusbar .seg{display:flex;align-items:center;gap:5px}
+#statusbar .spacer{flex:1}
+#statusbar .dot{width:6px;height:6px;border-radius:50%;background:#bfe0ff}
+#statusbar button.zoom-btn{background:rgba(255,255,255,.15);border:none;color:#fff;width:16px;height:16px;border-radius:2px;cursor:pointer;font-size:11px;line-height:1}
+#statusbar button.zoom-btn:hover{background:rgba(255,255,255,.3)}
+#zoom-slider{width:80px;accent-color:#fff}
+
+/* ════════════════════════════════════════════════════════
+   MISC: scrollbars, tooltip, modal, notif, loader
+═══════════════════════════════════════════════════════════ */
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:var(--panel)}
+::-webkit-scrollbar-thumb{background:#c7ced6;border-radius:5px;border:2px solid var(--panel)}
+::-webkit-scrollbar-thumb:hover{background:#aab3bd}
+
+#tooltip{position:fixed;pointer-events:none;z-index:100;background:#1f2733;color:#fff;border-radius:4px;padding:6px 10px;font-size:10.5px;display:none;font-family:var(--mono);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+
+#modal-overlay{position:fixed;inset:0;background:rgba(20,28,38,.45);z-index:200;display:none;align-items:center;justify-content:center}
+#modal-overlay.open{display:flex}
+#modal{background:#fff;border:1px solid var(--border);border-radius:8px;width:520px;max-width:94vw;max-height:86vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 16px 50px rgba(20,28,38,.25)}
+.modal-header{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--panel2)}
+.modal-header h3{font-size:13px;font-weight:600;color:var(--ink)}
+.modal-close{background:none;border:none;color:var(--ink-soft);font-size:17px;cursor:pointer;line-height:1}
+.modal-close:hover{color:var(--ink)}
+.modal-body{padding:16px 18px;overflow-y:auto}
+.export-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.export-card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px;cursor:pointer;transition:all .12s}
+.export-card:hover{border-color:var(--accent);background:var(--accent-soft)}
+.export-card-title{font-size:11.5px;font-weight:600;color:var(--ink);margin-bottom:2px;display:flex;align-items:center;gap:6px}
+.export-card-title svg{width:14px;height:14px;color:var(--accent)}
+.export-card-desc{font-size:9.5px;color:var(--ink-faint)}
+.modal-textarea{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:5px;color:var(--ink-soft);font-family:var(--mono);font-size:9.5px;padding:9px;min-height:160px;resize:vertical;outline:none;margin-top:6px}
+.modal-actions{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+.btn-flat{padding:6px 13px;border-radius:4px;border:1px solid var(--border);background:#fff;color:var(--ink-soft);font-size:11px;cursor:pointer}
+.btn-flat:hover{border-color:var(--accent);color:var(--accent)}
+.btn-flat.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn-flat.primary:hover{background:var(--accent-strong)}
+
+#notif{position:fixed;bottom:34px;right:16px;z-index:300;display:flex;flex-direction:column;gap:6px}
+.notif-item{background:#fff;border:1px solid var(--border);border-left:3px solid var(--green);border-radius:5px;padding:9px 13px;font-size:11px;color:var(--ink);display:flex;align-items:center;gap:8px;max-width:280px;box-shadow:0 6px 20px rgba(20,28,38,.12);animation:slideIn .18s ease}
+.notif-item.warn{border-left-color:var(--orange)}
+@keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+
+#loader{position:fixed;inset:0;background:#fff;z-index:999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;transition:opacity .3s}
+#loader.hide{opacity:0;pointer-events:none}
+.loader-logo{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--accent);letter-spacing:.08em}
+.loader-bar{width:200px;height:2px;background:var(--border-soft);border-radius:1px;overflow:hidden}
+.loader-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));animation:load 1.1s ease-in-out forwards}
+@keyframes load{from{width:0}to{width:100%}}
+.loader-sub{font-size:10.5px;color:var(--ink-faint);letter-spacing:.06em}
+
+kbd{background:var(--panel2);border:1px solid var(--border);border-radius:3px;padding:0 4px;font-family:var(--mono);font-size:9.5px}
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="loader-logo">AUDACES PATRONES</div>
+  <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+  <div class="loader-sub">CARGANDO EDITOR CAD...</div>
+</div>
+
+<div id="tooltip"></div>
+<div id="notif"></div>
+
+<!-- ═══ MODAL EXPORTAR ═══ -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Exportar / Guardar</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="export-grid">
+        <div class="export-card" onclick="exportSVG()">
+          <div class="export-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3h18v18H3z"/><path d="M7 17l4-8 3 5 2-3 2 6"/></svg>SVG</div>
+          <div class="export-card-desc">Vectorial, escala real en cm</div>
+        </div>
+        <div class="export-card" onclick="exportDXF()">
+          <div class="export-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16v16H4z"/><path d="M9 9h6v6H9z"/></svg>DXF</div>
+          <div class="export-card-desc">AutoCAD R12, compatible Audaces</div>
+        </div>
+        <div class="export-card" onclick="exportCSV()">
+          <div class="export-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 3v18"/></svg>CSV</div>
+          <div class="export-card-desc">Tabla de puntos y medidas</div>
+        </div>
+        <div class="export-card" onclick="saveProject()">
+          <div class="export-card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Proyecto</div>
+          <div class="export-card-desc">Guardar .audp (JSON) para reabrir</div>
+        </div>
+      </div>
+      <div id="export-preview-wrap" style="display:none">
+        <div style="font-size:10px;color:var(--ink-faint);margin-bottom:5px" id="export-preview-label"></div>
+        <textarea class="modal-textarea" id="export-preview" readonly></textarea>
+        <div class="modal-actions">
+          <button class="btn-flat" onclick="copyExport()">Copiar</button>
+          <button class="btn-flat primary" onclick="downloadExport()">Descargar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL ATAJOS ═══ -->
+<div id="shortcuts-overlay" class="modal-overlay-clone" style="position:fixed;inset:0;background:rgba(20,28,38,.45);z-index:200;display:none;align-items:center;justify-content:center">
+  <div style="background:#fff;border:1px solid var(--border);border-radius:8px;width:440px;max-width:92vw;box-shadow:0 16px 50px rgba(20,28,38,.25)">
+    <div class="modal-header"><h3>Atajos de teclado</h3><button class="modal-close" onclick="document.getElementById('shortcuts-overlay').style.display='none'">✕</button></div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;color:var(--ink-soft)">
+        <div><kbd>S</kbd> Seleccionar</div><div><kbd>L</kbd> Línea</div>
+        <div><kbd>P</kbd> Punto</div><div><kbd>C</kbd> Curva Bézier</div>
+        <div><kbd>A</kbd> Arco</div><div><kbd>M</kbd> Mover</div>
+        <div><kbd>G</kbd> Cuadrícula</div><div><kbd>F</kbd> Ajustar vista</div>
+        <div><kbd>Rueda</kbd> Zoom</div><div><kbd>Click central</kbd> Pan</div>
+        <div><kbd>Esc</kbd> Cancelar</div><div><kbd>Del</kbd> Borrar selección</div>
+        <div><kbd>Ctrl+S</kbd> Guardar proyecto</div><div><kbd>Ctrl+Z</kbd> Deshacer</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ APP ═══ -->
+<div id="app">
+
+  <!-- ═══ RIBBON ═══ -->
+  <div id="ribbon">
+    <div class="ribbon-tabs">
+      <div class="ribbon-tab active" data-tab="inicio" onclick="switchRibbonTab('inicio')">Inicio</div>
+      <div class="ribbon-tab" data-tab="dibujo" onclick="switchRibbonTab('dibujo')">Dibujo</div>
+      <div class="ribbon-tab" data-tab="vista" onclick="switchRibbonTab('vista')">Vista</div>
+      <div class="ribbon-tab" data-tab="patron" onclick="switchRibbonTab('patron')">Patrón</div>
+      <div class="ribbon-app-title"><b>AUDACES PATRONES</b><span>·</span><span id="ribbon-doc-name">patron_sin_titulo.audp</span></div>
+    </div>
+
+    <!-- TAB: INICIO -->
+    <div class="ribbon-body" data-panel="inicio">
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <button class="rbtn" onclick="newProject()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></span><span>Nuevo</span></button>
+          <button class="rbtn" onclick="openModal('save')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></span><span>Guardar</span></button>
+          <button class="rbtn" onclick="openModal('export')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></span><span>Exportar</span></button>
+        </div>
+        <div class="ribbon-group-label">Archivo</div>
+      </div>
+
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <button class="rbtn tool-btn" data-tool="select" onclick="setTool('select')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 3l5.5 16 2-6.5L19 10z"/></svg></span><span>Seleccionar</span></button>
+          <button class="rbtn tool-btn" data-tool="move" onclick="setTool('move')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2v20M2 12h20M5 7l-3 5 3 5M19 7l3 5-3 5M7 5l5-3 5 3M7 19l5 3 5-3"/></svg></span><span>Mover</span></button>
+        </div>
+        <div class="ribbon-group-label">Edición</div>
+      </div>
+
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <button class="rbtn tool-btn" data-tool="point" onclick="setTool('point')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="8"/></svg></span><span>Punto</span></button>
+          <button class="rbtn tool-btn" data-tool="line" onclick="setTool('line')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20L20 4"/><circle cx="4" cy="20" r="1.6" fill="currentColor"/><circle cx="20" cy="4" r="1.6" fill="currentColor"/></svg></span><span>Línea</span></button>
+          <button class="rbtn tool-btn" data-tool="curve" onclick="setTool('curve')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18C8 6 16 22 20 6"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/><circle cx="20" cy="6" r="1.4" fill="currentColor"/></svg></span><span>Curva Bézier</span></button>
+          <button class="rbtn tool-btn" data-tool="arc" onclick="setTool('arc')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18a14 14 0 0116-12"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/><circle cx="20" cy="6" r="1.4" fill="currentColor"/></svg></span><span>Arco</span></button>
+        </div>
+        <div class="ribbon-group-label">Dibujo</div>
+      </div>
+
+      <div class="ribbon-group">
+        <div class="ribbon-group-body snap-row" id="snap-chips">
+          <div class="snap-chip on" data-snap="point" onclick="toggleSnap('point')"><span class="dot" style="background:var(--snap-point)"></span>Punto</div>
+          <div class="snap-chip on" data-snap="line" onclick="toggleSnap('line')"><span class="dot" style="background:var(--snap-line)"></span>Línea</div>
+          <div class="snap-chip on" data-snap="intersection" onclick="toggleSnap('intersection')"><span class="dot" style="background:var(--snap-inter)"></span>Intersección</div>
+          <div class="snap-chip on" data-snap="angle" onclick="toggleSnap('angle')"><span class="dot" style="background:var(--snap-angle)"></span>Ángulo</div>
+        </div>
+        <div class="ribbon-group-label">Snap</div>
+      </div>
+
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <div class="ribbon-input">
+            <label>Pieza</label>
+            <select id="pieza-activa" onchange="onPiezaChange()">
+              <option value="delantero">Delantero</option>
+              <option value="espalda">Espalda</option>
+              <option value="manga">Manga</option>
+              <option value="falda-del">Falda delant.</option>
+              <option value="falda-esp">Falda espalda</option>
+              <option value="libre">Dibujo libre</option>
+            </select>
+          </div>
+          <div class="ribbon-input">
+            <label>Talla</label>
+            <select id="talla-base" onchange="aplicarTalla()">
+              <option value="custom">Personal.</option>
+              <option value="XS">XS</option><option value="S">S</option>
+              <option value="M" selected>M</option><option value="L">L</option>
+              <option value="XL">XL</option><option value="XXL">XXL</option>
+            </select>
+          </div>
+        </div>
+        <div class="ribbon-group-label">Patrón base</div>
+      </div>
+    </div>
+
+    <!-- TAB: DIBUJO -->
+    <div class="ribbon-body" data-panel="dibujo" style="display:none">
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <div class="ribbon-input">
+            <label>Color trazo</label>
+            <input type="color" id="draw-color" value="#0a5dab" style="height:22px;padding:1px;width:64px">
+          </div>
+          <div class="ribbon-input">
+            <label>Grosor</label>
+            <input type="number" id="draw-width" value="1.6" min="0.5" max="6" step="0.2" style="width:64px">
+          </div>
+          <div class="ribbon-input">
+            <label>Estilo</label>
+            <select id="draw-style" style="width:84px">
+              <option value="solid">Continuo</option>
+              <option value="dashed">Discontinuo</option>
+              <option value="dotted">Punteado</option>
+            </select>
+          </div>
+        </div>
+        <div class="ribbon-group-label">Estilo de línea</div>
+      </div>
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <button class="rbtn-sm" onclick="deleteSelected()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></span>Eliminar selección</button>
+          <button class="rbtn-sm" onclick="closeOpenPath()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10a6 6 0 0112 0M4 10v4M16 10v4M4 14h12"/></svg></span>Cerrar contorno</button>
+          <button class="rbtn-sm" onclick="undo()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-1"/></svg></span>Deshacer</button>
+        </div>
+        <div class="ribbon-group-label">Edición de trazo</div>
+      </div>
+    </div>
+
+    <!-- TAB: VISTA -->
+    <div class="ribbon-body" data-panel="vista" style="display:none">
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <button class="rbtn" onclick="zoomIn()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg></span><span>Acercar</span></button>
+          <button class="rbtn" onclick="zoomOut()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></span><span>Alejar</span></button>
+          <button class="rbtn" onclick="fitToScreen()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span><span>Ajustar</span></button>
+        </div>
+        <div class="ribbon-group-label">Zoom</div>
+      </div>
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <button class="rbtn" id="btn-toggle-grid" onclick="toggleGrid()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9h18M3 15h18M9 3v18M15 3v18" /><rect x="3" y="3" width="18" height="18" rx="1"/></svg></span><span>Cuadrícula</span></button>
+          <button class="rbtn" id="btn-toggle-rulers" onclick="toggleRulers()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M7 3v4M11 3v3M15 3v4M19 3v3M3 7h4M3 11h3M3 15h4M3 19h3"/></svg></span><span>Reglas</span></button>
+          <button class="rbtn" id="btn-toggle-axes" onclick="toggleAxes()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21V3M3 12h18" stroke-dasharray="2 2"/></svg></span><span>Ejes</span></button>
+        </div>
+        <div class="ribbon-group-label">Visualización</div>
+      </div>
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <div class="ribbon-input">
+            <label>Unidad</label>
+            <select id="unit-select" style="width:60px"><option value="cm">cm</option><option value="mm">mm</option><option value="in">pulg</option></select>
+          </div>
+        </div>
+        <div class="ribbon-group-label">Unidades</div>
+      </div>
+    </div>
+
+    <!-- TAB: PATRON -->
+    <div class="ribbon-body" data-panel="patron" style="display:none">
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <button class="rbtn" onclick="resetPatron()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12a9 9 0 119 9"/><path d="M3 12V6M3 12h6"/></svg></span><span>Reiniciar</span></button>
+          <button class="rbtn" onclick="recalcular()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 3v6h-6"/></svg></span><span>Recalcular</span></button>
+        </div>
+        <div class="ribbon-group-label">Patrón base</div>
+      </div>
+      <div class="ribbon-group">
+        <div class="ribbon-group-body">
+          <div class="ribbon-input"><label>Tipo prenda</label>
+            <select id="tipo-prenda" style="width:96px">
+              <option value="blusa">Blusa</option><option value="vestido">Vestido</option>
+              <option value="falda">Falda</option><option value="pantalon">Pantalón</option>
+              <option value="saco">Saco</option><option value="abrigo">Abrigo</option>
+            </select>
+          </div>
+          <div class="ribbon-input"><label>Holgura <span id="holgura-v">3</span></label>
+            <input type="number" id="holgura" value="3" min="0" max="20" step="0.5" style="width:54px" oninput="document.getElementById('holgura-v').textContent=this.value;recalcular()">
+          </div>
+        </div>
+        <div class="ribbon-group-label">Parámetros</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TOOLSTRIP ═══ -->
+  <div id="toolstrip">
+    <div class="seg"><span>Herramienta:</span><b id="ts-tool">Seleccionar</b></div>
+    <div class="sep"></div>
+    <div class="seg"><span>Snap:</span><b id="ts-snap">Punto · Línea · Intersección · Ángulo</b></div>
+    <div class="spacer"></div>
+    <button class="icon-btn" title="Atajos de teclado" onclick="document.getElementById('shortcuts-overlay').style.display='flex'">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M6 14h8"/></svg>
+    </button>
+  </div>
+
+  <!-- ═══ WORKSPACE ═══ -->
+  <div id="workspace">
+
+    <!-- LEFT PANEL -->
+    <aside id="left-panel">
+      <div class="panel-tabs">
+        <div class="panel-tab active" data-ptab="medidas" onclick="switchLeftTab('medidas')">Medidas</div>
+        <div class="panel-tab" data-ptab="calculadas" onclick="switchLeftTab('calculadas')">Calculadas</div>
+      </div>
+
+      <div data-lpanel="medidas">
+        <div class="pblock">
+          <div class="pblock-title">Medidas principales (cm)</div>
+          <div class="field-row">
+            <div class="field"><label>Busto <span id="busto-v">90</span></label><input type="number" id="busto" value="90" min="60" max="160" step="0.5" oninput="updateVal('busto');recalcular()"></div>
+            <div class="field"><label>Cintura <span id="cintura-v">70</span></label><input type="number" id="cintura" value="70" min="50" max="140" step="0.5" oninput="updateVal('cintura');recalcular()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Cadera <span id="cadera-v">96</span></label><input type="number" id="cadera" value="96" min="70" max="160" step="0.5" oninput="updateVal('cadera');recalcular()"></div>
+            <div class="field"><label>Alto busto <span id="alto-busto-v">22</span></label><input type="number" id="alto-busto" value="22" min="14" max="36" step="0.5" oninput="updateVal('alto-busto');recalcular()"></div>
+          </div>
+        </div>
+        <div class="pblock">
+          <div class="pblock-title">Verticales (cm)</div>
+          <div class="field-row">
+            <div class="field"><label>Talle esp. <span id="talle-esp-v">39</span></label><input type="number" id="talle-esp" value="39" min="28" max="55" step="0.5" oninput="updateVal('talle-esp');recalcular()"></div>
+            <div class="field"><label>Talle del. <span id="talle-del-v">42</span></label><input type="number" id="talle-del" value="42" min="30" max="58" step="0.5" oninput="updateVal('talle-del');recalcular()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Alto sisa <span id="alto-sisa-v">20</span></label><input type="number" id="alto-sisa" value="20" min="14" max="32" step="0.5" oninput="updateVal('alto-sisa');recalcular()"></div>
+            <div class="field"><label>Largo falda <span id="largo-falda-v">60</span></label><input type="number" id="largo-falda" value="60" min="30" max="130" step="0.5" oninput="updateVal('largo-falda');recalcular()"></div>
+          </div>
+        </div>
+        <div class="pblock">
+          <div class="pblock-title">Anchos y manga (cm)</div>
+          <div class="field-row">
+            <div class="field"><label>Hombro <span id="hombro-v">12</span></label><input type="number" id="hombro" value="12" min="8" max="20" step="0.5" oninput="updateVal('hombro');recalcular()"></div>
+            <div class="field"><label>Espalda <span id="espalda-v">35</span></label><input type="number" id="espalda" value="35" min="28" max="52" step="0.5" oninput="updateVal('espalda');recalcular()"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Manga larg. <span id="manga-larga-v">58</span></label><input type="number" id="manga-larga" value="58" min="40" max="80" step="0.5" oninput="updateVal('manga-larga');recalcular()"></div>
+            <div class="field"><label>Muñeca <span id="muneca-v">16</span></label><input type="number" id="muneca" value="16" min="12" max="26" step="0.5" oninput="updateVal('muneca');recalcular()"></div>
+          </div>
+        </div>
+      </div>
+
+      <div data-lpanel="calculadas" style="display:none">
+        <div class="pblock">
+          <div class="pblock-title">Segmentos del patrón</div>
+          <table class="mini-table" id="medidas-table"><tbody></tbody></table>
+        </div>
+        <div class="pblock">
+          <div class="pblock-title">Ángulos de construcción</div>
+          <table class="mini-table" id="angles-table"><tbody></tbody></table>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER: reglas + canvas -->
+    <main id="center">
+      <div id="corner" onclick="fitToScreen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 21L21 3M3 9V3h6M21 15v6h-6"/></svg></div>
+      <div id="ruler-h"><canvas id="ruler-h-canvas"></canvas></div>
+      <div id="ruler-v"><canvas id="ruler-v-canvas"></canvas></div>
+      <div id="canvas-wrap">
+        <canvas id="pattern"></canvas>
+        <div id="float-coords"></div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL -->
+    <aside id="right-panel">
+      <div class="panel-tabs">
+        <div class="panel-tab active" data-rtab="propiedades" onclick="switchRightTab('propiedades')">Propiedades</div>
+        <div class="panel-tab" data-rtab="puntos" onclick="switchRightTab('puntos')">Puntos</div>
+        <div class="panel-tab" data-rtab="capas" onclick="switchRightTab('capas')">Capas</div>
+      </div>
+
+      <div data-rpanel="propiedades" style="flex:1;overflow-y:auto">
+        <div class="pblock" style="border-bottom:none">
+          <div class="pblock-title">Elemento seleccionado</div>
+          <div id="properties-body"><div class="prop-empty">Selecciona un punto, línea, curva o arco<br>para ver y editar sus propiedades.</div></div>
+        </div>
+      </div>
+
+      <div data-rpanel="puntos" style="display:none;flex:1;overflow-y:auto">
+        <div class="pblock-title" style="padding:10px 12px 0">Lista de puntos</div>
+        <div class="points-list" id="points-container"></div>
+      </div>
+
+      <div data-rpanel="capas" style="display:none;flex:1;overflow-y:auto">
+        <div class="pblock-title" style="padding:10px 12px 0">Capas del documento</div>
+        <div id="layers-container"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <footer id="statusbar">
+    <div class="seg"><span class="dot"></span>Listo</div>
+    <div class="seg">X: <b id="st-x">0.00</b> cm</div>
+    <div class="seg">Y: <b id="st-y">0.00</b> cm</div>
+    <div class="seg">Snap: <b id="st-snap-active">—</b></div>
+    <div class="spacer"></div>
+    <div class="seg" id="st-pieza">Pieza: Delantero</div>
+    <div class="seg">
+      <button class="zoom-btn" onclick="zoomOut()">−</button>
+      <input type="range" id="zoom-slider" min="30" max="600" value="100" oninput="setZoomFromSlider(this.value)">
+      <button class="zoom-btn" onclick="zoomIn()">+</button>
+      <span id="zoom-display" style="min-width:42px;display:inline-block;text-align:right">100%</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   AUDACES PATRONES — Editor CAD de patronaje
+═══════════════════════════════════════════════════════════════ */
+
+// ─── ESTADO GLOBAL ───
+const state = {
+  zoom: 1,
+  offsetX: 70,
+  offsetY: 70,
+  isPanning:false,
+  lastX:0, lastY:0,
+  tool:'select',
+  showGrid:true,
+  showRulers:true,
+  showAxes:true,
+  unit:'cm',
+  selectedPoint:null,
+  selectedSegment:null,
+  selectedDraw:null,
+  mouseX:0, mouseY:0,
+  snapEnabled:{point:true,line:true,intersection:true,angle:true},
+  drawStart:null,
+  curvePts:[],
+  arcPts:[],
+  liveCursorPatron:{x:0,y:0},
+  patron:{},
+  drawnShapes:[],     // formas dibujadas a mano: {type:'line'|'curve'|'arc', pts:[...], color, width, style, layer}
+  layers:[
+    {id:'base', name:'Patrón base', color:'#0a5dab', visible:true, locked:false},
+    {id:'libre', name:'Dibujo libre', color:'#d9692c', visible:true, locked:false},
+    {id:'notas', name:'Anotaciones', color:'#6b4fb8', visible:true, locked:false},
+  ],
+  activeLayer:'libre',
+  history:[],
+  exportFilename:'',
+};
+
+const canvas = document.getElementById('pattern');
+const ctx = canvas.getContext('2d');
+const rulerHCanvas = document.getElementById('ruler-h-canvas');
+const rulerHCtx = rulerHCanvas.getContext('2d');
+const rulerVCanvas = document.getElementById('ruler-v-canvas');
+const rulerVCtx = rulerVCanvas.getContext('2d');
+let W,H,RHW,RHH,RVW,RVH;
+
+function resizeAll(){
+  const wrap = document.getElementById('canvas-wrap');
+  W = canvas.width = wrap.clientWidth;
+  H = canvas.height = wrap.clientHeight;
+
+  const rh = document.getElementById('ruler-h');
+  RHW = rulerHCanvas.width = rh.clientWidth;
+  RHH = rulerHCanvas.height = rh.clientHeight;
+
+  const rv = document.getElementById('ruler-v');
+  RVW = rulerVCanvas.width = rv.clientWidth;
+  RVH = rulerVCanvas.height = rv.clientHeight;
+
+  render();
+}
+
+// ─── RIBBON TABS ───
+function switchRibbonTab(tab){
+  document.querySelectorAll('.ribbon-tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
+  document.querySelectorAll('.ribbon-body').forEach(b=>b.style.display = b.dataset.panel===tab ? 'flex' : 'none');
+}
+function switchLeftTab(tab){
+  document.querySelectorAll('.panel-tab[data-ptab]').forEach(t=>t.classList.toggle('active', t.dataset.ptab===tab));
+  document.querySelectorAll('[data-lpanel]').forEach(p=>p.style.display = p.dataset.lpanel===tab ? 'block' : 'none');
+}
+function switchRightTab(tab){
+  document.querySelectorAll('.panel-tab[data-rtab]').forEach(t=>t.classList.toggle('active', t.dataset.rtab===tab));
+  document.querySelectorAll('[data-rpanel]').forEach(p=>p.style.display = p.dataset.rpanel===tab ? 'flex' : 'none');
+}
+
+// ─── TALLAS BASE ───
+const TALLAS = {
+  XS:{busto:80,cintura:60,cadera:86,altoSisa:18,talleEsp:37,talleDel:40,hombro:11,espalda:33,altoBusto:20,largaFalda:55,manga:57,muneca:14},
+  S:{busto:84,cintura:64,cadera:90,altoSisa:19,talleEsp:38,talleDel:41,hombro:11.5,espalda:34,altoBusto:21,largaFalda:57,manga:57.5,muneca:15},
+  M:{busto:90,cintura:70,cadera:96,altoSisa:20,talleEsp:39,talleDel:42,hombro:12,espalda:35,altoBusto:22,largaFalda:60,manga:58,muneca:16},
+  L:{busto:96,cintura:76,cadera:102,altoSisa:21,talleEsp:40,talleDel:43,hombro:12.5,espalda:37,altoBusto:23,largaFalda:60,manga:59,muneca:17},
+  XL:{busto:102,cintura:82,cadera:108,altoSisa:22,talleEsp:41,talleDel:44,hombro:13,espalda:39,altoBusto:24,largaFalda:60,manga:60,muneca:18},
+  XXL:{busto:108,cintura:88,cadera:114,altoSisa:23,talleEsp:42,talleDel:45,hombro:13.5,espalda:41,altoBusto:25,largaFalda:60,manga:61,muneca:19},
+};
+function aplicarTalla(){
+  const t = document.getElementById('talla-base').value;
+  if(t==='custom') return;
+  const d = TALLAS[t]; if(!d) return;
+  setField('busto',d.busto); setField('cintura',d.cintura); setField('cadera',d.cadera);
+  setField('alto-sisa',d.altoSisa); setField('talle-esp',d.talleEsp); setField('talle-del',d.talleDel);
+  setField('hombro',d.hombro); setField('espalda',d.espalda); setField('alto-busto',d.altoBusto);
+  setField('largo-falda',d.largaFalda); setField('manga-larga',d.manga); setField('muneca',d.muneca);
+  recalcular();
+}
+function setField(id,val){ const el=document.getElementById(id); if(el){ el.value=val; updateVal(id); } }
+function updateVal(id){ const el=document.getElementById(id), v=document.getElementById(id+'-v'); if(el&&v) v.textContent=parseFloat(el.value).toFixed(1); }
+function getVal(id){ return parseFloat(document.getElementById(id)?.value||0); }
+function onPiezaChange(){ recalcular(); }
+
+// ─── MOTOR DE CÁLCULO DE PATRONES (igual lógica que la versión previa) ───
+function calcularPatron(){
+  const B=getVal('busto'), Ci=getVal('cintura'), Ca=getVal('cadera'), Hl=getVal('holgura'),
+        AS=getVal('alto-sisa'), HO=getVal('hombro'), ES=getVal('espalda'), LF=getVal('largo-falda'),
+        ML=getVal('manga-larga'), MU=getVal('muneca');
+  const pieza = document.getElementById('pieza-activa').value;
+  const b4=(B+Hl)/4, ci4=(Ci+Hl*0.5)/4, ca4=(Ca+Hl)/4;
+
+  let pts={}, segs=[], angles=[], curves=[];
+  if(pieza==='libre'){ return {pts,segs,angles,curves}; }
+
+  if(pieza==='delantero'){
+    const escEsp=B/16+0.5, escDel=B/6+1, escAlt=escDel+0.5;
+    const A={x:0,y:0,name:'A',desc:'Esquina origen',color:'#0a5dab'};
+    const B_pt={x:0,y:-escEsp,name:'B',desc:'Alt. escote delantero',color:'#d9692c'};
+    const C_pt={x:-(escDel),y:0,name:'C',desc:'Ancho escote',color:'#0a5dab'};
+    const D_pt={x:-(escDel),y:-(escAlt),name:'D',desc:'Escote delantero prof.',color:'#0a5dab'};
+    const E_pt={x:0,y:-(AS),name:'E',desc:'Altura sisa',color:'#1f8a5c'};
+    const F_pt={x:-(b4),y:-(AS),name:'F',desc:'Tórax delantero',color:'#1f8a5c'};
+    const G_pt={x:-(b4),y:-(AS+LF*0.8),name:'G',desc:'Largo faldón del.',color:'#6b4fb8'};
+    const H_pt={x:0,y:-(AS+LF*0.8),name:'H',desc:'Base derecha',color:'#1f2733'};
+    const hx=-(escDel+HO), hy=escEsp*0.5;
+    const Hom={x:hx,y:hy,name:'J',desc:'Hombro delantero',color:'#d9692c'};
+    const SL={x:-(b4),y:-(AS*0.6),name:'K',desc:'Sisa lateral',color:'#1f8a5c'};
+    pts={A,B:B_pt,C:C_pt,D:D_pt,E:E_pt,F:F_pt,G:G_pt,H:H_pt,J:Hom,K:SL};
+    segs=[
+      {from:'A',to:'E',label:'Lat. derecho',val:AS,color:'#1f2733'},
+      {from:'E',to:'H',label:'Faldón derecho',val:LF*0.8,color:'#6b4fb8'},
+      {from:'C',to:'A',label:'Ancho escote',val:escDel,color:'#0a5dab'},
+      {from:'E',to:'F',label:'Tórax',val:b4,color:'#1f8a5c'},
+      {from:'F',to:'G',label:'Lat. faldón',val:LF*0.8,color:'#6b4fb8'},
+      {from:'G',to:'H',label:'Base inferior',val:b4,color:'#6b4fb8'},
+      {from:'B',to:'J',label:'Hombro',val:HO,color:'#d9692c'},
+    ];
+    curves=[
+      {name:'Escote',from:'B',to:'D',control:{x:B_pt.x-0.5,y:D_pt.y},label:`R=${escAlt.toFixed(1)}`,color:'#0a5dab'},
+      {name:'Sisa',from:'J',to:'K',control:{x:hx-1,y:-(AS*0.3)},label:`Prof. ${(b4*0.3).toFixed(1)}cm`,color:'#1f8a5c'},
+    ];
+    angles=[
+      {name:'Escote',pts:['C','A','B'],color:'#0a5dab'},
+      {name:'Hombro',pts:['C','J','A'],color:'#d9692c'},
+      {name:'Sisa',pts:['J','F','E'],color:'#1f8a5c'},
+      {name:'Base',pts:['G','H','E'],color:'#6b4fb8'},
+    ];
+  } else if(pieza==='espalda'){
+    const escEsp=B/20+1.5, escDel=B/16+0.5;
+    const A={x:0,y:0,name:'A',desc:'Origen espalda',color:'#1f2733'};
+    const B_pt={x:0,y:-(escEsp),name:'B',desc:'Alt. escote espalda',color:'#d9692c'};
+    const C_pt={x:-(ES/2+1),y:0,name:'C',desc:'Ancho escote esp.',color:'#0a5dab'};
+    const D_pt={x:-(ES/2+1),y:-(escEsp*0.5),name:'D',desc:'Escote espalda lat.',color:'#0a5dab'};
+    const E_pt={x:0,y:-(AS),name:'E',desc:'Altura sisa esp.',color:'#1f8a5c'};
+    const F_pt={x:-(b4),y:-(AS),name:'F',desc:'Tórax espalda',color:'#1f8a5c'};
+    const G_pt={x:-(b4),y:-(AS+LF*0.8),name:'G',desc:'Base espalda lat.',color:'#6b4fb8'};
+    const H_pt={x:0,y:-(AS+LF*0.8),name:'H',desc:'Base centro esp.',color:'#1f2733'};
+    const hx=-(ES/2+1+HO);
+    const Hom={x:hx,y:(escEsp*0.3),name:'J',desc:'Hombro espalda',color:'#d9692c'};
+    const SL={x:-(b4),y:-(AS*0.55),name:'K',desc:'Sisa lat. espalda',color:'#1f8a5c'};
+    pts={A,B:B_pt,C:C_pt,D:D_pt,E:E_pt,F:F_pt,G:G_pt,H:H_pt,J:Hom,K:SL};
+    segs=[
+      {from:'A',to:'E',label:'Centro espalda',val:AS,color:'#1f2733'},
+      {from:'E',to:'H',label:'Faldón centro',val:LF*0.8,color:'#6b4fb8'},
+      {from:'C',to:'A',label:'Ancho esc. esp.',val:ES/2+1,color:'#0a5dab'},
+      {from:'E',to:'F',label:'Tórax esp.',val:b4,color:'#1f8a5c'},
+      {from:'F',to:'G',label:'Faldón lat.',val:LF*0.8,color:'#6b4fb8'},
+      {from:'G',to:'H',label:'Base inferior',val:b4,color:'#6b4fb8'},
+    ];
+    curves=[
+      {name:'Escote esp.',from:'B',to:'D',control:{x:B_pt.x-0.3,y:D_pt.y},label:'Curva suave',color:'#0a5dab'},
+      {name:'Sisa esp.',from:'J',to:'K',control:{x:hx-0.8,y:-(AS*0.25)},label:`Prof. ${(b4*0.25).toFixed(1)}cm`,color:'#1f8a5c'},
+    ];
+    angles=[
+      {name:'Escote',pts:['C','A','B'],color:'#0a5dab'},
+      {name:'Hombro',pts:['D','J','C'],color:'#d9692c'},
+      {name:'Sisa',pts:['J','F','E'],color:'#1f8a5c'},
+    ];
+  } else if(pieza==='manga'){
+    const capManga=AS*0.9, ancManga=b4*0.95;
+    const A={x:0,y:0,name:'A',desc:'Cabeza manga (cima)',color:'#d9692c'};
+    const B_pt={x:-(ancManga),y:-(capManga*0.3),name:'B',desc:'Lat. manga izq.',color:'#1f8a5c'};
+    const C_pt={x:(ancManga),y:-(capManga*0.3),name:'C',desc:'Lat. manga der.',color:'#1f8a5c'};
+    const D_pt={x:-(MU/2+1),y:-(ML),name:'D',desc:'Bocamanga izq.',color:'#0a5dab'};
+    const E_pt={x:(MU/2+1),y:-(ML),name:'E',desc:'Bocamanga der.',color:'#0a5dab'};
+    const Codo={x:-(ancManga*0.85),y:-(ML*0.55),name:'F',desc:'Altura codo',color:'#6b4fb8'};
+    pts={A,B:B_pt,C:C_pt,D:D_pt,E:E_pt,F:Codo};
+    segs=[
+      {from:'B',to:'D',label:'Largo manga izq.',val:ML,color:'#1f8a5c'},
+      {from:'C',to:'E',label:'Largo manga der.',val:ML,color:'#1f8a5c'},
+      {from:'D',to:'E',label:'Bocamanga',val:MU+2,color:'#0a5dab'},
+      {from:'B',to:'C',label:'Ancho manga',val:ancManga*2,color:'#d9692c'},
+    ];
+    curves=[
+      {name:'Sisa manga izq.',from:'A',to:'B',control:{x:-(ancManga*0.6),y:(capManga*0.15)},label:`Cap: ${capManga.toFixed(1)}cm`,color:'#d9692c'},
+      {name:'Sisa manga der.',from:'A',to:'C',control:{x:(ancManga*0.6),y:(capManga*0.15)},label:`Cap: ${capManga.toFixed(1)}cm`,color:'#d9692c'},
+    ];
+    angles=[
+      {name:'Cabeza manga',pts:['B','A','C'],color:'#d9692c'},
+      {name:'Sisa izq.',pts:['A','B','D'],color:'#1f8a5c'},
+    ];
+  } else if(pieza==='falda-del'||pieza==='falda-esp'){
+    const ancho = pieza==='falda-del'?ci4:ci4+1;
+    const anchoBase = pieza==='falda-del'?ca4:ca4+1;
+    const A={x:0,y:0,name:'A',desc:'Cintura lat.',color:'#1f2733'};
+    const B_pt={x:-(ancho),y:0,name:'B',desc:'Cintura centro',color:'#0a5dab'};
+    const C_pt={x:-(ancho),y:-LF,name:'C',desc:'Base centro',color:'#6b4fb8'};
+    const D_pt={x:0,y:-LF,name:'D',desc:'Base lateral',color:'#6b4fb8'};
+    const P_cin={x:-(ancho*0.5),y:2.5,name:'P',desc:'Pinza cintura',color:'#d9692c'};
+    pts={A,B:B_pt,C:C_pt,D:D_pt,P:P_cin};
+    segs=[
+      {from:'A',to:'B',label:'Cintura',val:ancho,color:'#0a5dab'},
+      {from:'A',to:'D',label:'Largo falda',val:LF,color:'#6b4fb8'},
+      {from:'B',to:'C',label:'Largo falda',val:LF,color:'#6b4fb8'},
+      {from:'C',to:'D',label:'Base',val:anchoBase,color:'#6b4fb8'},
+    ];
+    curves=[{name:'Cadera',from:'A',to:'B',control:{x:-(ancho*0.5),y:-(LF*0.18)},label:`${ca4.toFixed(1)}cm`,color:'#1f8a5c'}];
+    angles=[
+      {name:'Cintura-lat.',pts:['B','A','D'],color:'#0a5dab'},
+      {name:'Base',pts:['C','D','A'],color:'#6b4fb8'},
+    ];
+  }
+  return {pts,segs,angles,curves};
+}
+
+function calcAngle(pA,pV,pB){
+  const v1={x:pA.x-pV.x,y:pA.y-pV.y}, v2={x:pB.x-pV.x,y:pB.y-pV.y};
+  const dot=v1.x*v2.x+v1.y*v2.y, m1=Math.hypot(v1.x,v1.y), m2=Math.hypot(v2.x,v2.y);
+  if(m1===0||m2===0) return 0;
+  return Math.acos(Math.max(-1,Math.min(1,dot/(m1*m2))))*180/Math.PI;
+}
+function dist(a,b){ return Math.hypot(a.x-b.x,a.y-b.y); }
+
+// ─── COORD TRANSFORMS ───
+function canvasToPatron(cx,cy){
+  return { x:(cx-W/2-state.offsetX)/(state.zoom*10), y:-(cy-H/2-state.offsetY)/(state.zoom*10) };
+}
+function patronToCanvas(px,py){
+  return { x: px*state.zoom*10+W/2+state.offsetX, y: -py*state.zoom*10+H/2+state.offsetY };
+}
+
+// ─── SNAP ENGINE ───
+function toggleSnap(type){
+  state.snapEnabled[type]=!state.snapEnabled[type];
+  document.querySelector(`.snap-chip[data-snap="${type}"]`).classList.toggle('on',state.snapEnabled[type]);
+  updateSnapStatus();
+}
+function updateSnapStatus(){
+  const on = Object.entries(state.snapEnabled).filter(([k,v])=>v).map(([k])=>({point:'Punto',line:'Línea',intersection:'Intersección',angle:'Ángulo'}[k]));
+  document.getElementById('ts-snap').textContent = on.length? on.join(' · ') : 'Desactivado';
+}
+
+function allPatronPoints(){
+  const list=[];
+  for(const [k,p] of Object.entries(state.patron.pts||{})) list.push({x:p.x,y:p.y,src:'patron',label:k});
+  for(const sh of state.drawnShapes){
+    if(sh.type==='point') list.push({x:sh.pts[0].x,y:sh.pts[0].y,src:'draw',label:'pt'});
+    if(sh.type==='line'){ list.push({x:sh.pts[0].x,y:sh.pts[0].y,src:'draw'}); list.push({x:sh.pts[1].x,y:sh.pts[1].y,src:'draw'}); }
+    if(sh.type==='curve'||sh.type==='arc'){ sh.pts.forEach(p=>list.push({x:p.x,y:p.y,src:'draw'})); }
+  }
+  return list;
+}
+function allSegmentsForSnap(){
+  const segs=[];
+  for(const s of (state.patron.segs||[])){
+    const a=state.patron.pts[s.from], b=state.patron.pts[s.to];
+    if(a&&b) segs.push({a,b});
+  }
+  for(const sh of state.drawnShapes){
+    if(sh.type==='line') segs.push({a:sh.pts[0],b:sh.pts[1]});
+  }
+  return segs;
+}
+function closestPointOnSegment(p,a,b){
+  const dx=b.x-a.x, dy=b.y-a.y; const len2=dx*dx+dy*dy;
+  if(len2===0) return {x:a.x,y:a.y,t:0};
+  let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/len2;
+  t=Math.max(0,Math.min(1,t));
+  return {x:a.x+t*dx,y:a.y+t*dy,t};
+}
+function segIntersect(a1,a2,b1,b2){
+  const d1x=a2.x-a1.x,d1y=a2.y-a1.y,d2x=b2.x-b1.x,d2y=b2.y-b1.y;
+  const denom=d1x*d2y-d1y*d2x;
+  if(Math.abs(denom)<1e-9) return null;
+  const t=((b1.x-a1.x)*d2y-(b1.y-a1.y)*d2x)/denom;
+  const u=((b1.x-a1.x)*d1y-(b1.y-a1.y)*d1x)/denom;
+  if(t<0||t>1||u<0||u>1) return null;
+  return {x:a1.x+t*d1x,y:a1.y+t*d1y};
+}
+// snapAngles: ángulos comunes en grados respecto al último punto colocado
+const SNAP_ANGLES=[0,15,30,45,60,75,90,105,120,135,150,165,180,-15,-30,-45,-60,-75,-90,-105,-120,-135,-150,-165];
+
+function computeSnap(rawPatron, refPoint){
+  // distancia umbral en cm, escala-dependiente para que sea consistente visualmente
+  const thresh = 10/(state.zoom*10); // ~10px
+  let best=null, bestType=null, bestD=Infinity;
+
+  if(state.snapEnabled.point){
+    for(const p of allPatronPoints()){
+      const d=dist(rawPatron,p);
+      if(d<thresh && d<bestD){ bestD=d; best={x:p.x,y:p.y}; bestType='point'; }
+    }
+  }
+  if(state.snapEnabled.intersection){
+    const segs=allSegmentsForSnap();
+    for(let i=0;i<segs.length;i++){
+      for(let j=i+1;j<segs.length;j++){
+        const ip=segIntersect(segs[i].a,segs[i].b,segs[j].a,segs[j].b);
+        if(ip){ const d=dist(rawPatron,ip); if(d<thresh && d<bestD){ bestD=d; best=ip; bestType='intersection'; } }
+      }
+    }
+  }
+  if(state.snapEnabled.line && !best){
+    const segs=allSegmentsForSnap();
+    for(const s of segs){
+      const cp=closestPointOnSegment(rawPatron,s.a,s.b);
+      const d=dist(rawPatron,cp);
+      if(d<thresh && d<bestD){ bestD=d; best={x:cp.x,y:cp.y}; bestType='line'; }
+    }
+  }
+  if(state.snapEnabled.angle && refPoint && !best){
+    // snap a ángulos comunes desde el punto de referencia
+    const dx=rawPatron.x-refPoint.x, dy=rawPatron.y-refPoint.y;
+    const r=Math.hypot(dx,dy);
+    const ang=Math.atan2(dy,dx)*180/Math.PI;
+    let closestA=null, closestDiff=999;
+    for(const sa of SNAP_ANGLES){
+      let diff=Math.abs(((ang-sa+540)%360)-180);
+      diff = Math.min(Math.abs(ang-sa), 360-Math.abs(ang-sa));
+      if(diff<closestDiff){ closestDiff=diff; closestA=sa; }
+    }
+    if(closestDiff < 4){
+      const rad=closestA*Math.PI/180;
+      best={x:refPoint.x+Math.cos(rad)*r, y:refPoint.y+Math.sin(rad)*r};
+      bestType='angle';
+    }
+  }
+  return best ? {point:best, type:bestType} : {point:rawPatron, type:null};
+}
+
+// ─── RENDER ───
+function render(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+  const data = calcularPatron();
+  state.patron = data;
+
+  if(state.showGrid) drawGrid();
+  if(state.showAxes) drawAxes();
+  drawPattern(data);
+  drawDrawnShapes();
+  drawActiveDrawing();
+  drawSnapMarker();
+
+  if(state.showRulers){ drawRulerH(); drawRulerV(); }
+  updateUI(data);
+}
+
+function drawGrid(){
+  const scale=state.zoom*10;
+  const step = scale<15?5:scale<40?2:1;
+  ctx.save();
+  ctx.strokeStyle='var(--canvas-grid-minor)'.startsWith('var')?'#edf0f3':'#edf0f3';
+  ctx.strokeStyle='#edf0f3'; ctx.lineWidth=0.6;
+  const ox=(W/2+state.offsetX)%(scale*step), oy=(H/2+state.offsetY)%(scale*step);
+  for(let x=ox;x<W;x+=scale*step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=oy;y<H;y+=scale*step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  const bigStep=step*5;
+  const ox2=(W/2+state.offsetX)%(scale*bigStep), oy2=(H/2+state.offsetY)%(scale*bigStep);
+  ctx.strokeStyle='#d9dee4'; ctx.lineWidth=0.8;
+  for(let x=ox2;x<W;x+=scale*bigStep){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=oy2;y<H;y+=scale*bigStep){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.restore();
+}
+function drawAxes(){
+  const o=patronToCanvas(0,0);
+  ctx.save();
+  ctx.strokeStyle='rgba(10,93,171,0.35)'; ctx.lineWidth=1; ctx.setLineDash([4,5]);
+  ctx.beginPath(); ctx.moveTo(o.x,0); ctx.lineTo(o.x,H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,o.y); ctx.lineTo(W,o.y); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(10,93,171,0.6)'; ctx.font='10px Consolas';
+  ctx.fillText('(0,0)', o.x+4, o.y-4);
+  ctx.restore();
+}
+
+function drawPattern(data){
+  const {pts,segs,angles,curves}=data;
+  if(!pts||!Object.keys(pts).length) return;
+  const layer = state.layers.find(l=>l.id==='base');
+  if(layer && !layer.visible) return;
+  const C={}; for(const [k,p] of Object.entries(pts)) C[k]=patronToCanvas(p.x,p.y);
+
+  for(const seg of segs){
+    if(!C[seg.from]||!C[seg.to]) continue;
+    ctx.beginPath(); ctx.moveTo(C[seg.from].x,C[seg.from].y); ctx.lineTo(C[seg.to].x,C[seg.to].y);
+    ctx.strokeStyle=seg.color||'#1f2733';
+    ctx.lineWidth = state.selectedSegment===seg.label?2.6:1.7;
+    ctx.stroke();
+    const mx=(C[seg.from].x+C[seg.to].x)/2, my=(C[seg.from].y+C[seg.to].y)/2;
+    const dx=C[seg.to].x-C[seg.from].x, dy=C[seg.to].y-C[seg.from].y, len=Math.hypot(dx,dy);
+    if(len>40){
+      const nx=-dy/len*12, ny=dx/len*12;
+      ctx.save(); ctx.font=`${Math.max(9,10*state.zoom)}px Consolas`;
+      const label=`${seg.val.toFixed(1)}cm`;
+      const tw=ctx.measureText(label).width;
+      ctx.fillStyle='rgba(255,255,255,0.9)'; ctx.fillRect(mx+nx-tw/2-2,my+ny-10,tw+4,13);
+      ctx.fillStyle=seg.color||'#5b6b7c'; ctx.fillText(label,mx+nx-tw/2,my+ny);
+      ctx.restore();
+    }
+  }
+  for(const curve of curves){
+    if(!C[curve.from]||!C[curve.to]) continue;
+    const ctrl=patronToCanvas(curve.control.x,curve.control.y);
+    ctx.beginPath(); ctx.moveTo(C[curve.from].x,C[curve.from].y);
+    ctx.quadraticCurveTo(ctrl.x,ctrl.y,C[curve.to].x,C[curve.to].y);
+    ctx.strokeStyle=curve.color||'#0a5dab'; ctx.lineWidth=2; ctx.setLineDash([6,3]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for(const ang of angles){
+    const [ka,kv,kb]=ang.pts;
+    if(!pts[ka]||!pts[kv]||!pts[kb]) continue;
+    const deg=calcAngle(pts[ka],pts[kv],pts[kb]);
+    const cv=C[kv]; if(!cv) continue;
+    const r=18*state.zoom;
+    const a1=Math.atan2(-(pts[ka].y-pts[kv].y),pts[ka].x-pts[kv].x);
+    const a2=Math.atan2(-(pts[kb].y-pts[kv].y),pts[kb].x-pts[kv].x);
+    ctx.save(); ctx.beginPath(); ctx.arc(cv.x,cv.y,r,-a1,-a2,a1>a2);
+    ctx.strokeStyle=ang.color; ctx.lineWidth=1; ctx.globalAlpha=0.7; ctx.stroke();
+    ctx.globalAlpha=0.1; ctx.fillStyle=ang.color; ctx.fill(); ctx.restore();
+    const midA=(a1+a2)/2, lx=cv.x+Math.cos(-midA)*(r+12), ly=cv.y+Math.sin(-midA)*(r+12);
+    ctx.save(); ctx.font=`bold ${Math.max(8,9*state.zoom)}px Consolas`; ctx.fillStyle=ang.color; ctx.globalAlpha=0.95;
+    ctx.fillText(`${deg.toFixed(1)}°`, lx-14, ly+4); ctx.restore();
+  }
+  for(const [k,p] of Object.entries(pts)){
+    const cp=C[k]; if(!cp) continue;
+    const sel=state.selectedPoint===k; const r=sel?6:4;
+    ctx.save(); ctx.fillStyle=p.color||'#1f2733';
+    ctx.beginPath(); ctx.arc(cp.x,cp.y,r,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#ffffff'; ctx.lineWidth=1.2; ctx.stroke(); ctx.restore();
+    ctx.font=`bold ${Math.max(10,11*state.zoom)}px Consolas`; ctx.fillStyle=p.color||'#1f2733';
+    ctx.fillText(k,cp.x+7,cp.y-4);
+    if(sel){
+      ctx.save(); ctx.strokeStyle=p.color; ctx.lineWidth=0.8; ctx.globalAlpha=0.5; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.moveTo(cp.x-20,cp.y); ctx.lineTo(cp.x+20,cp.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cp.x,cp.y-20); ctx.lineTo(cp.x,cp.y+20); ctx.stroke(); ctx.restore();
+    }
+  }
+}
+
+function applyStrokeStyle(style){
+  if(style==='dashed') ctx.setLineDash([8,5]);
+  else if(style==='dotted') ctx.setLineDash([2,4]);
+  else ctx.setLineDash([]);
+}
+
+function drawDrawnShapes(){
+  for(const sh of state.drawnShapes){
+    const layer = state.layers.find(l=>l.id===sh.layer);
+    if(layer && !layer.visible) continue;
+    const sel = state.selectedDraw===sh.id;
+    ctx.save();
+    ctx.strokeStyle=sh.color; ctx.fillStyle=sh.color;
+    ctx.lineWidth = sel ? sh.width+1.2 : sh.width;
+    applyStrokeStyle(sh.style);
+
+    if(sh.type==='point'){
+      const c=patronToCanvas(sh.pts[0].x,sh.pts[0].y);
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(c.x,c.y, sel?5:3.4, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.stroke();
+    } else if(sh.type==='line'){
+      const a=patronToCanvas(sh.pts[0].x,sh.pts[0].y), b=patronToCanvas(sh.pts[1].x,sh.pts[1].y);
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    } else if(sh.type==='curve'){
+      const p0=patronToCanvas(sh.pts[0].x,sh.pts[0].y), p1=patronToCanvas(sh.pts[1].x,sh.pts[1].y), p2=patronToCanvas(sh.pts[2].x,sh.pts[2].y);
+      ctx.beginPath(); ctx.moveTo(p0.x,p0.y); ctx.quadraticCurveTo(p1.x,p1.y,p2.x,p2.y); ctx.stroke();
+      if(sel){
+        ctx.setLineDash([2,3]); ctx.globalAlpha=0.5; ctx.strokeStyle='#94a1ae';
+        ctx.beginPath(); ctx.moveTo(p0.x,p0.y); ctx.lineTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke();
+        ctx.globalAlpha=1;
+      }
+    } else if(sh.type==='arc'){
+      const c=patronToCanvas(sh.center.x,sh.center.y);
+      const rPix = sh.radius*state.zoom*10;
+      ctx.beginPath(); ctx.arc(c.x,c.y,rPix,-sh.startAngle,-sh.endAngle, sh.ccw); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawActiveDrawing(){
+  const mp = canvasToPatron(state.mouseX,state.mouseY);
+  const refForAngle = state.drawStart || (state.curvePts[0]) || (state.arcPts[0]) || null;
+  const snapped = computeSnap(mp, refForAngle);
+  state.liveCursorPatron = snapped.point;
+
+  ctx.save();
+  ctx.strokeStyle = document.getElementById('draw-color').value;
+  ctx.lineWidth = parseFloat(document.getElementById('draw-width').value)||1.6;
+  applyStrokeStyle(document.getElementById('draw-style').value);
+
+  if(state.tool==='line' && state.drawStart){
+    const a=patronToCanvas(state.drawStart.x,state.drawStart.y);
+    const b=patronToCanvas(state.liveCursorPatron.x,state.liveCursorPatron.y);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    drawLiveMeasure(state.drawStart,state.liveCursorPatron,b);
+  } else if(state.tool==='curve' && state.curvePts.length>0){
+    const cc = state.curvePts.map(p=>patronToCanvas(p.x,p.y));
+    const last = patronToCanvas(state.liveCursorPatron.x,state.liveCursorPatron.y);
+    ctx.setLineDash([3,3]); ctx.globalAlpha=.7;
+    ctx.beginPath();
+    if(state.curvePts.length===1){ ctx.moveTo(cc[0].x,cc[0].y); ctx.lineTo(last.x,last.y); }
+    else { ctx.moveTo(cc[0].x,cc[0].y); ctx.quadraticCurveTo(cc[1].x,cc[1].y,last.x,last.y); }
+    ctx.stroke();
+  } else if(state.tool==='arc' && state.arcPts.length>0){
+    const cc = state.arcPts.map(p=>patronToCanvas(p.x,p.y));
+    const last = patronToCanvas(state.liveCursorPatron.x,state.liveCursorPatron.y);
+    ctx.setLineDash([3,3]); ctx.globalAlpha=.7;
+    ctx.beginPath(); ctx.moveTo(cc[0].x,cc[0].y); ctx.lineTo(last.x,last.y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLiveMeasure(a,b,bCanvas){
+  const d = dist(a,b);
+  ctx.save(); ctx.font='bold 11px Consolas'; ctx.fillStyle='#d9692c';
+  ctx.fillText(`${d.toFixed(2)} cm`, bCanvas.x+9, bCanvas.y-8);
+  ctx.restore();
+}
+
+function drawSnapMarker(){
+  if(!['line','curve','arc','point'].includes(state.tool)) return;
+  const mp = canvasToPatron(state.mouseX,state.mouseY);
+  const ref = state.drawStart || state.curvePts[0] || state.arcPts[0] || null;
+  const snap = computeSnap(mp, ref);
+  if(!snap.type) return;
+  const c = patronToCanvas(snap.point.x, snap.point.y);
+  const colorMap={point:'#d9692c',line:'#1f8a5c',intersection:'#6b4fb8',angle:'#c63b3b'};
+  ctx.save();
+  ctx.strokeStyle=colorMap[snap.type]; ctx.lineWidth=1.4;
+  ctx.beginPath();
+  if(snap.type==='point'){ ctx.arc(c.x,c.y,7,0,Math.PI*2); }
+  else if(snap.type==='intersection'){ ctx.moveTo(c.x-7,c.y-7); ctx.lineTo(c.x+7,c.y+7); ctx.moveTo(c.x+7,c.y-7); ctx.lineTo(c.x-7,c.y+7); }
+  else if(snap.type==='line'){ ctx.moveTo(c.x-7,c.y); ctx.lineTo(c.x+7,c.y); ctx.moveTo(c.x,c.y-7); ctx.lineTo(c.x,c.y+7); ctx.rect(c.x-6,c.y-6,12,12); }
+  else if(snap.type==='angle'){ ctx.arc(c.x,c.y,6,0,Math.PI*2); }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ─── REGLAS ───
+function drawRulerH(){
+  rulerHCtx.clearRect(0,0,RHW,RHH);
+  rulerHCtx.fillStyle='#fdfdfe'; rulerHCtx.fillRect(0,0,RHW,RHH);
+  const scale=state.zoom*10;
+  const ox=W/2+state.offsetX;
+  rulerHCtx.font='8px Consolas'; rulerHCtx.textBaseline='top';
+  const startX=Math.floor(-ox/scale)*scale;
+  for(let x=startX;x<RHW-ox;x+=scale){
+    const cx=ox+x; if(cx<0||cx>RHW) continue;
+    const val=Math.round(x/scale);
+    const isMajor = val%5===0;
+    rulerHCtx.strokeStyle = isMajor?'#0a5dab':'#94a1ae';
+    rulerHCtx.lineWidth=isMajor?1:0.6;
+    rulerHCtx.beginPath(); rulerHCtx.moveTo(cx, isMajor?8:13); rulerHCtx.lineTo(cx,RHH); rulerHCtx.stroke();
+    if(isMajor){ rulerHCtx.fillStyle='#5b6b7c'; rulerHCtx.fillText(val,cx+2,1); }
+  }
+  // marcador posición del mouse
+  if(state.mouseX>=0){
+    rulerHCtx.fillStyle='#d9692c';
+    rulerHCtx.beginPath(); rulerHCtx.moveTo(state.mouseX-4,RHH); rulerHCtx.lineTo(state.mouseX+4,RHH); rulerHCtx.lineTo(state.mouseX,RHH-6); rulerHCtx.fill();
+  }
+}
+function drawRulerV(){
+  rulerVCtx.clearRect(0,0,RVW,RVH);
+  rulerVCtx.fillStyle='#fdfdfe'; rulerVCtx.fillRect(0,0,RVW,RVH);
+  const scale=state.zoom*10;
+  const oy=H/2+state.offsetY;
+  rulerVCtx.font='8px Consolas';
+  const startY=Math.floor(-oy/scale)*scale;
+  for(let y=startY;y<RVH-oy;y+=scale){
+    const cy=oy+y; if(cy<0||cy>RVH) continue;
+    const val=-Math.round(y/scale);
+    const isMajor=val%5===0;
+    rulerVCtx.strokeStyle=isMajor?'#0a5dab':'#94a1ae';
+    rulerVCtx.lineWidth=isMajor?1:0.6;
+    rulerVCtx.beginPath(); rulerVCtx.moveTo(isMajor?8:13,cy); rulerVCtx.lineTo(RVW,cy); rulerVCtx.stroke();
+    if(isMajor){
+      rulerVCtx.save(); rulerVCtx.translate(11,cy-2); rulerVCtx.rotate(-Math.PI/2);
+      rulerVCtx.fillStyle='#5b6b7c'; rulerVCtx.fillText(val,0,0); rulerVCtx.restore();
+    }
+  }
+  if(state.mouseY>=0){
+    rulerVCtx.fillStyle='#d9692c';
+    rulerVCtx.beginPath(); rulerVCtx.moveTo(RVW,state.mouseY-4); rulerVCtx.lineTo(RVW,state.mouseY+4); rulerVCtx.lineTo(RVW-6,state.mouseY); rulerVCtx.fill();
+  }
+}
+
+// ─── UI PANELS ───
+function updateUI(data){
+  updateMedidasTable(data);
+  updateAnglesTable(data);
+  updatePointsPanel(data);
+  updateLayersPanel();
+  updateStatusBarText(data);
+}
+function updateMedidasTable(data){
+  const tbody=document.querySelector('#medidas-table tbody'); tbody.innerHTML='';
+  for(const seg of data.segs){
+    if(!data.pts[seg.from]||!data.pts[seg.to]) continue;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="color:${seg.color}">${seg.from}→${seg.to}</td><td>${seg.label}</td><td>${seg.val.toFixed(1)}</td>`;
+    tr.onclick=()=>{
+      document.querySelectorAll('#medidas-table tr').forEach(r=>r.classList.remove('active'));
+      tr.classList.add('active'); state.selectedSegment=seg.label;
+      showPropertiesForSegment(seg,data.pts); render();
+    };
+    tbody.appendChild(tr);
+  }
+}
+function updateAnglesTable(data){
+  const tbody=document.querySelector('#angles-table tbody'); tbody.innerHTML='';
+  for(const ang of data.angles){
+    const [ka,kv,kb]=ang.pts;
+    if(!data.pts[ka]||!data.pts[kv]||!data.pts[kb]) continue;
+    const deg=calcAngle(data.pts[ka],data.pts[kv],data.pts[kb]);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="color:${ang.color}">${ka}-${kv}-${kb}</td><td>${ang.name}</td><td>${deg.toFixed(1)}°</td>`;
+    tbody.appendChild(tr);
+  }
+}
+function updatePointsPanel(data){
+  const c=document.getElementById('points-container'); c.innerHTML='';
+  for(const [k,p] of Object.entries(data.pts)){
+    const div=document.createElement('div');
+    div.className='point-row'+(state.selectedPoint===k?' active':'');
+    div.innerHTML=`<div class="point-dot" style="background:${p.color}"></div><div class="point-label">${k} — ${p.desc}</div><div class="point-coords">${p.x.toFixed(1)},${p.y.toFixed(1)}</div>`;
+    div.onclick=()=>{ state.selectedPoint=k; showPropertiesForPoint(p); render(); };
+    c.appendChild(div);
+  }
+  for(const sh of state.drawnShapes){
+    if(sh.type!=='point') continue;
+    const div=document.createElement('div');
+    div.className='point-row'+(state.selectedDraw===sh.id?' active':'');
+    div.innerHTML=`<div class="point-dot" style="background:${sh.color}"></div><div class="point-label">Libre — punto</div><div class="point-coords">${sh.pts[0].x.toFixed(1)},${sh.pts[0].y.toFixed(1)}</div>`;
+    div.onclick=()=>{ state.selectedDraw=sh.id; showPropertiesForDraw(sh); render(); };
+    c.appendChild(div);
+  }
+}
+function updateLayersPanel(){
+  const c=document.getElementById('layers-container'); c.innerHTML='';
+  for(const layer of state.layers){
+    const row=document.createElement('div');
+    row.className='layer-row'+(state.activeLayer===layer.id?' active':'');
+    row.innerHTML=`
+      <div class="layer-swatch" style="background:${layer.color}"></div>
+      <div class="layer-name">${layer.name}</div>
+      <div class="layer-toggle" title="Mostrar/ocultar">${layer.visible?eyeIcon():eyeOffIcon()}</div>
+      <div class="layer-toggle" title="Bloquear">${layer.locked?lockIcon():unlockIcon()}</div>
+    `;
+    row.querySelector('.layer-name').onclick=()=>{ state.activeLayer=layer.id; updateLayersPanel(); };
+    const toggles = row.querySelectorAll('.layer-toggle');
+    toggles[0].onclick=(e)=>{ e.stopPropagation(); layer.visible=!layer.visible; updateLayersPanel(); render(); };
+    toggles[1].onclick=(e)=>{ e.stopPropagation(); layer.locked=!layer.locked; updateLayersPanel(); };
+    c.appendChild(row);
+  }
+}
+function eyeIcon(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>`; }
+function eyeOffIcon(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 10.6a3 3 0 004.2 4.2M9.9 5.1A10.4 10.4 0 0112 5c6 0 10 7 10 7a13 13 0 01-3 3.6M6.1 6.1A13 13 0 002 12s2 4 6 6"/></svg>`; }
+function lockIcon(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>`; }
+function unlockIcon(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V7a4 4 0 017.5-2"/></svg>`; }
+
+function showPropertiesForSegment(seg,pts){
+  const a=pts[seg.from], b=pts[seg.to]; if(!a||!b) return;
+  const ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+  document.getElementById('properties-body').innerHTML=`
+    <div class="prop-row"><label>Tipo</label><input value="Segmento" readonly></div>
+    <div class="prop-row"><label>Nombre</label><input value="${seg.label}" readonly></div>
+    <div class="prop-row"><label>Longitud</label><input value="${seg.val.toFixed(3)} cm" readonly></div>
+    <div class="prop-row"><label>Ángulo</label><input value="${ang.toFixed(2)}°" readonly></div>
+    <div class="prop-row"><label>Desde</label><input value="(${a.x.toFixed(2)}, ${a.y.toFixed(2)})" readonly></div>
+    <div class="prop-row"><label>Hasta</label><input value="(${b.x.toFixed(2)}, ${b.y.toFixed(2)})" readonly></div>
+    <div class="prop-row"><label>Color</label><input value="${seg.color}" readonly></div>
+  `;
+  switchRightTab('propiedades');
+}
+function showPropertiesForPoint(p){
+  document.getElementById('properties-body').innerHTML=`
+    <div class="prop-row"><label>Tipo</label><input value="Punto de patrón" readonly></div>
+    <div class="prop-row"><label>Nombre</label><input value="${p.name}" readonly></div>
+    <div class="prop-row"><label>Descripción</label><input value="${p.desc}" readonly></div>
+    <div class="prop-row"><label>X</label><input value="${p.x.toFixed(4)} cm" readonly></div>
+    <div class="prop-row"><label>Y</label><input value="${p.y.toFixed(4)} cm" readonly></div>
+    <div class="prop-row"><label>Dist. origen</label><input value="${dist(p,{x:0,y:0}).toFixed(3)} cm" readonly></div>
+  `;
+  switchRightTab('propiedades');
+}
+function showPropertiesForDraw(sh){
+  let extra='';
+  if(sh.type==='line'){
+    const d=dist(sh.pts[0],sh.pts[1]);
+    const ang=Math.atan2(sh.pts[1].y-sh.pts[0].y,sh.pts[1].x-sh.pts[0].x)*180/Math.PI;
+    extra=`<div class="prop-row"><label>Longitud</label><input id="prop-len" value="${d.toFixed(3)}"></div>
+           <div class="prop-row"><label>Ángulo</label><input value="${ang.toFixed(2)}°" readonly></div>`;
+  } else if(sh.type==='point'){
+    extra=`<div class="prop-row"><label>X</label><input value="${sh.pts[0].x.toFixed(3)}"></div>
+           <div class="prop-row"><label>Y</label><input value="${sh.pts[0].y.toFixed(3)}"></div>`;
+  } else if(sh.type==='arc'){
+    extra=`<div class="prop-row"><label>Radio</label><input value="${sh.radius.toFixed(3)} cm" readonly></div>`;
+  }
+  document.getElementById('properties-body').innerHTML=`
+    <div class="prop-row"><label>Tipo</label><input value="${({line:'Línea',point:'Punto',curve:'Curva Bézier',arc:'Arco'})[sh.type]}" readonly></div>
+    <div class="prop-row"><label>Capa</label><input value="${state.layers.find(l=>l.id===sh.layer)?.name||'—'}" readonly></div>
+    ${extra}
+    <div class="prop-row"><label>Color</label><input type="color" value="${sh.color}" onchange="updateDrawColor('${sh.id}',this.value)"></div>
+    <div class="prop-row"><label>Grosor</label><input type="number" step="0.2" value="${sh.width}" onchange="updateDrawWidth('${sh.id}',this.value)"></div>
+  `;
+  switchRightTab('propiedades');
+}
+function updateDrawColor(id,val){ const sh=state.drawnShapes.find(s=>s.id===id); if(sh){ sh.color=val; render(); } }
+function updateDrawWidth(id,val){ const sh=state.drawnShapes.find(s=>s.id===id); if(sh){ sh.width=parseFloat(val)||1; render(); } }
+
+function updateStatusBarText(data){
+  document.getElementById('st-pieza').textContent = `Pieza: ${document.getElementById('pieza-activa').value}`;
+}
+
+// ─── HERRAMIENTAS / INTERACCIÓN ───
+function setTool(t){
+  state.tool=t; state.drawStart=null; state.curvePts=[]; state.arcPts=[];
+  document.querySelectorAll('.tool-btn').forEach(b=>b.classList.toggle('active', b.dataset.tool===t));
+  const names={select:'Seleccionar',move:'Mover',point:'Punto',line:'Línea',curve:'Curva Bézier',arc:'Arco'};
+  document.getElementById('ts-tool').textContent = names[t]||t;
+  canvas.style.cursor = (t==='select')?'default':(t==='move'?'move':'crosshair');
+  render();
+}
+
+function genId(){ return 'sh_'+Math.random().toString(36).slice(2,9); }
+
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const before = canvasToPatron(e.offsetX,e.offsetY);
+  const delta = e.deltaY>0?0.88:1.14;
+  state.zoom = Math.max(0.3, Math.min(6, state.zoom*delta));
+  // mantener el punto bajo el cursor fijo
+  const after = patronToCanvas(before.x, before.y);
+  state.offsetX += e.offsetX - after.x;
+  state.offsetY += e.offsetY - after.y;
+  document.getElementById('zoom-display').textContent = `${Math.round(state.zoom*100)}%`;
+  document.getElementById('zoom-slider').value = Math.round(state.zoom*100);
+  render();
+},{passive:false});
+
+canvas.addEventListener('mousedown', e=>{
+  if(e.button===1 || (e.button===0 && e.altKey)){
+    state.isPanning=true; state.lastX=e.clientX; state.lastY=e.clientY; canvas.style.cursor='grabbing'; return;
+  }
+  if(e.button!==0) return;
+  const raw = canvasToPatron(e.offsetX,e.offsetY);
+
+  if(state.tool==='select'){
+    const {pts}=state.patron; let minD=1.4,hit=null;
+    for(const [k,p] of Object.entries(pts||{})){ const d=dist(raw,p); if(d<minD){minD=d;hit=k;} }
+    if(hit){ state.selectedPoint=hit; state.selectedDraw=null; showPropertiesForPoint(pts[hit]); render(); return; }
+    // probar formas dibujadas
+    let hitDraw=null, minD2=1.0;
+    for(const sh of state.drawnShapes){
+      if(sh.type==='point'){ const d=dist(raw,sh.pts[0]); if(d<minD2){minD2=d;hitDraw=sh;} }
+      else if(sh.type==='line'){ const cp=closestPointOnSegment(raw,sh.pts[0],sh.pts[1]); const d=dist(raw,cp); if(d<minD2){minD2=d;hitDraw=sh;} }
+    }
+    state.selectedDraw = hitDraw?hitDraw.id:null;
+    state.selectedPoint=null;
+    if(hitDraw) showPropertiesForDraw(hitDraw);
+    else document.getElementById('properties-body').innerHTML = '<div class="prop-empty">Selecciona un punto, línea, curva o arco<br>para ver y editar sus propiedades.</div>';
+    render();
+    return;
+  }
+
+  const ref = state.drawStart || state.curvePts[0] || state.arcPts[0] || null;
+  const snap = computeSnap(raw, ref);
+  const p = snap.point;
+
+  if(state.tool==='point'){
+    state.drawnShapes.push({id:genId(), type:'point', pts:[{x:p.x,y:p.y}], color:document.getElementById('draw-color').value, width:parseFloat(document.getElementById('draw-width').value)||1.6, style:document.getElementById('draw-style').value, layer:state.activeLayer});
+    notify('Punto añadido','success'); render();
+  } else if(state.tool==='line'){
+    if(!state.drawStart){ state.drawStart={x:p.x,y:p.y}; }
+    else {
+      state.drawnShapes.push({id:genId(), type:'line', pts:[state.drawStart,{x:p.x,y:p.y}], color:document.getElementById('draw-color').value, width:parseFloat(document.getElementById('draw-width').value)||1.6, style:document.getElementById('draw-style').value, layer:state.activeLayer});
+      state.drawStart=null;
+      notify('Línea creada','success');
+    }
+    render();
+  } else if(state.tool==='curve'){
+    state.curvePts.push({x:p.x,y:p.y});
+    if(state.curvePts.length===3){
+      state.drawnShapes.push({id:genId(), type:'curve', pts:[...state.curvePts], color:document.getElementById('draw-color').value, width:parseFloat(document.getElementById('draw-width').value)||1.6, style:document.getElementById('draw-style').value, layer:state.activeLayer});
+      state.curvePts=[];
+      notify('Curva Bézier creada','success');
+    }
+    render();
+  } else if(state.tool==='arc'){
+    state.arcPts.push({x:p.x,y:p.y});
+    if(state.arcPts.length===3){
+      const [c1,c2,c3]=state.arcPts;
+      const center=c1;
+      const radius=dist(c1,c2);
+      const startAngle=Math.atan2(c2.y-c1.y,c2.x-c1.x);
+      const endAngle=Math.atan2(c3.y-c1.y,c3.x-c1.x);
+      state.drawnShapes.push({id:genId(), type:'arc', pts:[c1,c2,c3], center, radius, startAngle, endAngle, ccw:false, color:document.getElementById('draw-color').value, width:parseFloat(document.getElementById('draw-width').value)||1.6, style:document.getElementById('draw-style').value, layer:state.activeLayer});
+      state.arcPts=[];
+      notify('Arco creado','success');
+    }
+    render();
+  }
+});
+
+canvas.addEventListener('mousemove', e=>{
+  state.mouseX=e.offsetX; state.mouseY=e.offsetY;
+  const raw=canvasToPatron(e.offsetX,e.offsetY);
+  const ref = state.drawStart || state.curvePts[0] || state.arcPts[0] || null;
+  const snap = computeSnap(raw,ref);
+  document.getElementById('st-x').textContent = snap.point.x.toFixed(2);
+  document.getElementById('st-y').textContent = snap.point.y.toFixed(2);
+  document.getElementById('st-snap-active').textContent = snap.type ? ({point:'Punto',line:'Línea',intersection:'Intersección',angle:'Ángulo'}[snap.type]) : '—';
+
+  const fc = document.getElementById('float-coords');
+  if(state.tool!=='select' && state.tool!=='move'){
+    fc.style.display='block';
+    fc.style.left = e.offsetX+'px'; fc.style.top = e.offsetY+'px';
+    fc.textContent = `${snap.point.x.toFixed(2)}, ${snap.point.y.toFixed(2)} cm`;
+  } else fc.style.display='none';
+
+  if(state.isPanning){
+    state.offsetX += e.clientX-state.lastX; state.offsetY += e.clientY-state.lastY;
+    state.lastX=e.clientX; state.lastY=e.clientY; render(); return;
+  }
+  render();
+});
+canvas.addEventListener('mouseup', e=>{ if(e.button===1||state.isPanning){ state.isPanning=false; canvas.style.cursor = state.tool==='select'?'default':'crosshair'; } });
+canvas.addEventListener('mouseleave', ()=>{ document.getElementById('float-coords').style.display='none'; state.isPanning=false; });
+canvas.addEventListener('contextmenu', e=>e.preventDefault());
+
+// sincronizar reglas con mousemove también fuera del canvas (para el marcador)
+['ruler-h','ruler-v'].forEach(id=>{});
+
+// ─── ZOOM / VISTA ───
+function zoomIn(){ state.zoom=Math.min(6,state.zoom*1.2); syncZoomUI(); render(); }
+function zoomOut(){ state.zoom=Math.max(0.3,state.zoom/1.2); syncZoomUI(); render(); }
+function syncZoomUI(){ document.getElementById('zoom-display').textContent=`${Math.round(state.zoom*100)}%`; document.getElementById('zoom-slider').value=Math.round(state.zoom*100); }
+function setZoomFromSlider(v){ state.zoom=v/100; document.getElementById('zoom-display').textContent=`${v}%`; render(); }
+function fitToScreen(){ state.zoom=0.9; state.offsetX=80; state.offsetY=40; syncZoomUI(); render(); }
+function toggleGrid(){ state.showGrid=!state.showGrid; document.getElementById('btn-toggle-grid').classList.toggle('active',state.showGrid); render(); }
+function toggleRulers(){
+  state.showRulers=!state.showRulers;
+  document.getElementById('ruler-h').style.display = state.showRulers?'block':'none';
+  document.getElementById('ruler-v').style.display = state.showRulers?'block':'none';
+  document.getElementById('btn-toggle-rulers').classList.toggle('active',state.showRulers);
+  render();
+}
+function toggleAxes(){ state.showAxes=!state.showAxes; document.getElementById('btn-toggle-axes').classList.toggle('active',state.showAxes); render(); }
+
+// ─── ACCIONES DE PATRÓN ───
+function resetPatron(){
+  document.getElementById('talla-base').value='M'; aplicarTalla();
+  document.getElementById('tipo-prenda').value='blusa';
+  document.getElementById('pieza-activa').value='delantero';
+  state.selectedPoint=null; state.selectedSegment=null; state.selectedDraw=null;
+  fitToScreen(); notify('Patrón reiniciado a talla M','success');
+}
+function recalcular(){ document.getElementById('talla-base').value='custom'; render(); }
+function newProject(){
+  if(!confirm('¿Crear un nuevo proyecto? Se perderán los trazos libres no guardados.')) return;
+  state.drawnShapes=[]; resetPatron();
+  document.getElementById('ribbon-doc-name').textContent='patron_sin_titulo.audp';
+  notify('Nuevo proyecto creado','success');
+}
+function deleteSelected(){
+  if(state.selectedDraw){
+    state.drawnShapes = state.drawnShapes.filter(s=>s.id!==state.selectedDraw);
+    state.selectedDraw=null;
+    document.getElementById('properties-body').innerHTML='<div class="prop-empty">Selecciona un punto, línea, curva o arco<br>para ver y editar sus propiedades.</div>';
+    notify('Elemento eliminado','success'); render();
+  } else notify('No hay elemento de dibujo libre seleccionado','warn');
+}
+function closeOpenPath(){
+  notify('Función disponible al tener un contorno libre abierto seleccionado','warn');
+}
+function undo(){
+  if(state.drawnShapes.length){ state.drawnShapes.pop(); notify('Último trazo deshecho','success'); render(); }
+  else notify('Nada para deshacer','warn');
+}
+
+// ─── EXPORTACIÓN ───
+let exportBlob=null;
+function openModal(kind){
+  document.getElementById('modal-overlay').classList.add('open');
+  document.getElementById('export-preview-wrap').style.display='none';
+  document.getElementById('modal-title').textContent = kind==='save' ? 'Guardar proyecto' : 'Exportar / Guardar';
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+
+function exportCSV(){
+  const {pts,segs,angles}=state.patron;
+  let csv='Tipo,Nombre,Descripcion,X_cm,Y_cm,Valor,Unidad\n';
+  for(const [k,p] of Object.entries(pts||{})) csv+=`Punto,${k},"${p.desc}",${p.x.toFixed(4)},${p.y.toFixed(4)},,\n`;
+  for(const seg of (segs||[])){ if(!pts[seg.from]||!pts[seg.to]) continue; csv+=`Segmento,${seg.from}-${seg.to},"${seg.label}",${pts[seg.from].x.toFixed(4)},${pts[seg.from].y.toFixed(4)},${seg.val.toFixed(4)},cm\n`; }
+  for(const ang of (angles||[])){ const [ka,kv,kb]=ang.pts; if(!pts[ka]||!pts[kv]||!pts[kb]) continue; csv+=`Angulo,${ka}-${kv}-${kb},"${ang.name}",${pts[kv].x.toFixed(4)},${pts[kv].y.toFixed(4)},${calcAngle(pts[ka],pts[kv],pts[kb]).toFixed(4)},grados\n`; }
+  for(const sh of state.drawnShapes){
+    if(sh.type==='point') csv+=`PuntoLibre,-,"Dibujo libre",${sh.pts[0].x.toFixed(4)},${sh.pts[0].y.toFixed(4)},,\n`;
+    if(sh.type==='line') csv+=`LineaLibre,-,"Dibujo libre",${sh.pts[0].x.toFixed(4)},${sh.pts[0].y.toFixed(4)},${dist(sh.pts[0],sh.pts[1]).toFixed(4)},cm\n`;
+  }
+  showExportPreview('CSV — Medidas y puntos', csv, 'audaces_patron.csv','text/csv');
+}
+
+function exportSVG(){
+  const {pts,segs}=state.patron;
+  const scale=10, pad=40;
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  const allPts=[...Object.values(pts||{}).map(p=>({x:p.x,y:p.y}))];
+  for(const sh of state.drawnShapes) sh.pts.forEach(p=>allPts.push(p));
+  if(!allPts.length){ notify('No hay elementos para exportar','warn'); return; }
+  for(const p of allPts){ minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y); }
+  const svgW=(maxX-minX)*scale+pad*2, svgH=(maxY-minY)*scale+pad*2;
+  const tx=x=>((x-minX)*scale+pad).toFixed(2), ty=y=>((maxY-y)*scale+pad).toFixed(2);
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">\n<rect width="${svgW}" height="${svgH}" fill="#ffffff"/>\n`;
+  svg+=`<text x="10" y="14" font-size="10" font-family="monospace" fill="#666">Audaces Patrones — ${document.getElementById('pieza-activa').value} — Talla ${document.getElementById('talla-base').value}</text>\n`;
+  for(const seg of (segs||[])){
+    if(!pts[seg.from]||!pts[seg.to]) continue;
+    svg+=`<line x1="${tx(pts[seg.from].x)}" y1="${ty(pts[seg.from].y)}" x2="${tx(pts[seg.to].x)}" y2="${ty(pts[seg.to].y)}" stroke="${seg.color}" stroke-width="1.5"/>\n`;
+  }
+  for(const [k,p] of Object.entries(pts||{})){
+    svg+=`<circle cx="${tx(p.x)}" cy="${ty(p.y)}" r="3" fill="${p.color}"/>\n<text x="${parseFloat(tx(p.x))+5}" y="${parseFloat(ty(p.y))-3}" font-size="9" font-family="monospace" font-weight="bold" fill="${p.color}">${k}</text>\n`;
+  }
+  for(const sh of state.drawnShapes){
+    if(sh.type==='line') svg+=`<line x1="${tx(sh.pts[0].x)}" y1="${ty(sh.pts[0].y)}" x2="${tx(sh.pts[1].x)}" y2="${ty(sh.pts[1].y)}" stroke="${sh.color}" stroke-width="${sh.width}"/>\n`;
+    if(sh.type==='point') svg+=`<circle cx="${tx(sh.pts[0].x)}" cy="${ty(sh.pts[0].y)}" r="2.5" fill="${sh.color}"/>\n`;
+    if(sh.type==='curve') svg+=`<path d="M ${tx(sh.pts[0].x)} ${ty(sh.pts[0].y)} Q ${tx(sh.pts[1].x)} ${ty(sh.pts[1].y)} ${tx(sh.pts[2].x)} ${ty(sh.pts[2].y)}" stroke="${sh.color}" fill="none" stroke-width="${sh.width}"/>\n`;
+    if(sh.type==='arc'){ const r=sh.radius*scale; svg+=`<circle cx="${tx(sh.center.x)}" cy="${ty(sh.center.y)}" r="${r.toFixed(2)}" fill="none" stroke="${sh.color}" stroke-width="${sh.width}" stroke-dasharray="2,2" opacity="0.3"/>\n`; }
+  }
+  svg+='</svg>';
+  showExportPreview('SVG — Patrón vectorial', svg, 'audaces_patron.svg','image/svg+xml');
+}
+
+function exportDXF(){
+  // DXF R12 minimal ASCII — entidades POINT, LINE, ARC, y POLYLINE para curvas (aproximadas con segmentos)
+  const {pts,segs}=state.patron;
+  let dxf='0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n';
+  dxf+='0\nSECTION\n2\nTABLES\n0\nENDSEC\n';
+  dxf+='0\nSECTION\n2\nENTITIES\n';
+
+  function addLine(x1,y1,x2,y2,layer){
+    dxf+=`0\nLINE\n8\n${layer}\n10\n${x1.toFixed(3)}\n20\n${y1.toFixed(3)}\n30\n0.0\n11\n${x2.toFixed(3)}\n21\n${y2.toFixed(3)}\n31\n0.0\n`;
+  }
+  function addPoint(x,y,layer){
+    dxf+=`0\nPOINT\n8\n${layer}\n10\n${x.toFixed(3)}\n20\n${y.toFixed(3)}\n30\n0.0\n`;
+  }
+  function addCircleArc(cx,cy,r,a1,a2,layer){
+    dxf+=`0\nARC\n8\n${layer}\n10\n${cx.toFixed(3)}\n20\n${cy.toFixed(3)}\n30\n0.0\n40\n${r.toFixed(3)}\n50\n${(a1*180/Math.PI).toFixed(2)}\n51\n${(a2*180/Math.PI).toFixed(2)}\n`;
+  }
+
+  for(const seg of (segs||[])){ if(!pts[seg.from]||!pts[seg.to]) continue; addLine(pts[seg.from].x,pts[seg.from].y,pts[seg.to].x,pts[seg.to].y,'PATRON_BASE'); }
+  for(const [k,p] of Object.entries(pts||{})) addPoint(p.x,p.y,'PATRON_BASE');
+  for(const sh of state.drawnShapes){
+    if(sh.type==='line') addLine(sh.pts[0].x,sh.pts[0].y,sh.pts[1].x,sh.pts[1].y,'DIBUJO_LIBRE');
+    if(sh.type==='point') addPoint(sh.pts[0].x,sh.pts[0].y,'DIBUJO_LIBRE');
+    if(sh.type==='arc') addCircleArc(sh.center.x,sh.center.y,sh.radius,sh.startAngle,sh.endAngle,'DIBUJO_LIBRE');
+    if(sh.type==='curve'){
+      // aproximar curva cuadrática con segmentos de polilínea
+      const steps=12; let prev=sh.pts[0];
+      for(let i=1;i<=steps;i++){
+        const t=i/steps;
+        const x=(1-t)*(1-t)*sh.pts[0].x + 2*(1-t)*t*sh.pts[1].x + t*t*sh.pts[2].x;
+        const y=(1-t)*(1-t)*sh.pts[0].y + 2*(1-t)*t*sh.pts[1].y + t*t*sh.pts[2].y;
+        addLine(prev.x,prev.y,x,y,'DIBUJO_LIBRE');
+        prev={x,y};
+      }
+    }
+  }
+  dxf+='0\nENDSEC\n0\nEOF\n';
+  showExportPreview('DXF — AutoCAD R12 (compatible Audaces)', dxf, 'audaces_patron.dxf','application/dxf');
+}
+
+function saveProject(){
+  const proj = {
+    version:'1.0', tipo:document.getElementById('tipo-prenda').value, pieza:document.getElementById('pieza-activa').value,
+    talla:document.getElementById('talla-base').value,
+    medidas: ['busto','cintura','cadera','alto-busto','talle-esp','talle-del','alto-sisa','largo-falda','hombro','espalda','manga-larga','muneca','holgura'].reduce((o,id)=>{o[id]=getVal(id);return o;},{}),
+    drawnShapes: state.drawnShapes, layers: state.layers,
+    generado: new Date().toISOString()
+  };
+  const json = JSON.stringify(proj,null,2);
+  showExportPreview('Proyecto Audaces (.audp)', json, 'proyecto.audp','application/json');
+}
+
+function showExportPreview(label,content,filename,mime){
+  document.getElementById('export-preview-label').textContent=label;
+  document.getElementById('export-preview').value=content;
+  document.getElementById('export-preview-wrap').style.display='block';
+  exportBlob=new Blob([content],{type:mime});
+  state.exportFilename=filename;
+}
+function copyExport(){ navigator.clipboard.writeText(document.getElementById('export-preview').value).then(()=>notify('Copiado al portapapeles','success')); }
+function downloadExport(){
+  if(!exportBlob) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(exportBlob); a.download=state.exportFilename; a.click();
+  notify('Descargando '+state.exportFilename,'success');
+  if(state.exportFilename.endsWith('.audp')) document.getElementById('ribbon-doc-name').textContent=state.exportFilename;
+}
+
+// ─── NOTIFICACIONES ───
+function notify(msg,type='success'){
+  const el=document.createElement('div'); el.className=`notif-item ${type}`;
+  el.innerHTML=`<span>${type==='success'?'✓':'⚠'}</span>${msg}`;
+  document.getElementById('notif').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transform='translateX(16px)'; el.style.transition='all .3s'; setTimeout(()=>el.remove(),300); },2600);
+}
+
+// ─── INIT ───
+window.addEventListener('resize', resizeAll);
+updateSnapStatus();
+resizeAll();
+fitToScreen();
+setTool('select');
+
+setTimeout(()=>{
+  document.getElementById('loader').classList.add('hide');
+  setTimeout(()=>document.getElementById('loader').remove(),350);
+  notify('Audaces Patrones — Editor CAD listo','success');
+},1100);
+
+// ─── ATAJOS DE TECLADO ───
+document.addEventListener('keydown', e=>{
+  if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if(e.ctrlKey && (e.key==='s'||e.key==='S')){ e.preventDefault(); openModal('save'); return; }
+  if(e.ctrlKey && (e.key==='z'||e.key==='Z')){ e.preventDefault(); undo(); return; }
+  const map={s:'select',m:'move',p:'point',l:'line',c:'curve',a:'arc'};
+  if(map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
+  if(e.key==='+') zoomIn();
+  if(e.key==='-') zoomOut();
+  if(e.key==='f'||e.key==='F') fitToScreen();
+  if(e.key==='g'||e.key==='G') toggleGrid();
+  if(e.key==='Delete'||e.key==='Backspace') deleteSelected();
+  if(e.key==='Escape'){ closeModal(); document.getElementById('shortcuts-overlay').style.display='none'; state.drawStart=null; state.curvePts=[]; state.arcPts=[]; state.selectedPoint=null; state.selectedDraw=null; render(); }
+});
+</script>
+</body>
+</html>
